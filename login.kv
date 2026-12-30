@@ -1934,7 +1934,99 @@
                 height: self.minimum_height
                 spacing: dp(8)
 
+<AdminUsersWidget>:
+    orientation: 'vertical'
+    padding: dp(14)
+    spacing: dp(10)
 
+    Card:
+        size_hint_y: None
+        height: dp(205)
+        padding: dp(14)
+        spacing: dp(8)
+
+        Label:
+            text: 'BUAT AKUN BARU (SINKRON TiDB)'
+            font_size: '13sp'
+            bold: True
+            color: 0.12, 0.22, 0.38, 1
+            size_hint_y: None
+            height: dp(22)
+            text_size: self.size
+            halign: 'left'
+
+        CompactInput:
+            id: admin_new_username
+            hint_text: 'Username baru...'
+
+        CompactInput:
+            id: admin_new_password
+            hint_text: 'Password baru...'
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(36)
+            spacing: dp(8)
+
+            Button:
+                text: '+ Buat User'
+                font_size: '12sp'
+                bold: True
+                color: 1, 1, 1, 1
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                on_release: root.tambah_akun('user')
+                canvas.before:
+                    Color:
+                        rgba: (0.10, 0.42, 0.74, 1) if self.state == 'down' else (0.14, 0.50, 0.86, 1)
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(8)]
+
+            Button:
+                text: '+ Buat Admin'
+                font_size: '12sp'
+                bold: True
+                color: 1, 1, 1, 1
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                on_release: root.tambah_akun('admin')
+                canvas.before:
+                    Color:
+                        rgba: (0.76, 0.42, 0.05, 1) if self.state == 'down' else (0.90, 0.54, 0.08, 1)
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(8)]
+
+        Label:
+            id: admin_user_status
+            text: 'Akun langsung tersimpan ke database TiDB.'
+            font_size: '11sp'
+            color: 0.42, 0.46, 0.54, 1
+            size_hint_y: None
+            height: dp(18)
+
+    Label:
+        id: admin_users_count
+        text: 'AKUN TERDAFTAR (0)'
+        font_size: '13sp'
+        bold: True
+        color: 0.14, 0.20, 0.32, 1
+        size_hint_y: None
+        height: dp(22)
+        text_size: self.size
+        halign: 'left'
+
+    ScrollView:
+        BoxLayout:
+            id: admin_users_list
+            orientation: 'vertical'
+            size_hint_y: None
+            height: self.minimum_height
+            spacing: dp(8)
+            
 <AdminProfileWidget>:
     orientation: 'vertical'
     padding: dp(18)
