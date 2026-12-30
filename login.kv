@@ -452,7 +452,7 @@
             bold: True
             color: 1, 1, 1, 1
             size_hint_y: None
-            height: dp(36)
+            height: 0 if root.login_role == 'admin' else dp(36)
             opacity: 0 if root.login_role == 'admin' else 1
             disabled: root.login_role == 'admin'
             background_normal: ''
@@ -463,6 +463,26 @@
             canvas.before:
                 Color:
                     rgba: (0.08, 0.12, 0.20, 0.75) if root.login_role == 'user' else (0, 0, 0, 0)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(10)]
+
+        Button:
+            text: 'Lupa Password Admin? Reset di sini'
+            font_size: '12sp'
+            bold: True
+            color: 1, 0.92, 0.72, 1
+            size_hint_y: None
+            height: dp(36) if root.login_role == 'admin' else 0
+            opacity: 1 if root.login_role == 'admin' else 0
+            disabled: root.login_role != 'admin'
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release: root.buka_popup_reset_admin()
+            canvas.before:
+                Color:
+                    rgba: (0.08, 0.12, 0.20, 0.75) if root.login_role == 'admin' else (0, 0, 0, 0)
                 RoundedRectangle:
                     pos: self.pos
                     size: self.size
