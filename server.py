@@ -336,45 +336,6 @@ def put_state():
         cur.execute('UPDATE app_state SET payload=%s WHERE id=1', (json.dumps(state, ensure_ascii=False),))
     return jsonify(ok=True)
 
-@app.route('/api/admin/reset-password', methods=['POST'])
-def reset_password_admin():
-    body = request.get_json() or {}
-    username = (body.get('username') or '').strip()
-    reset_key = (body.get('reset_key') or '').strip()
-    new_password = body.get('new_password') or ''
-
-    expected_key = os.environ.get('ADMIN_RESET_KEY', '')
-    if not expected_key or reset_key != expected_key:
-        return jsonify({'ok': False, 'message': 'Kode pemulihan (ADMIN_RESET_KEY) salah!'}), 403
-
-    if not username or not new_password:
-        return jsonify({'ok': False, 'message': 'Username dan password baru wajib diisi!'}), 400
-
-    # PENTING: Gunakan fungsi hash yang SAMA PERSIS dengan route /api/login
-    pw_hash = generate_password_hash(new_password)
-
-    conn = get_db_connection()
-    try:
-        with conn.cursor() as cur:
-            # Cek apakah username sudah ada
-            cur.execute("SELECT id FROM users WHERE username = %s", (username,))
-            row = cur.fetchone()
-            if row:
-                cur.execute(
-                    "UPDATE users SET password_hash = %s, role = 'admin' WHERE username = %s",
-                    (pw_hash, username)
-                )
-            else:
-                cur.execute(
-                    "INSERT INTO users (username, password_hash, role) VALUES (%s, %s, 'admin')",
-                    (username, pw_hash)
-                )
-        conn.commit()
-    finally:
-        conn.close()
-
-    return jsonify({'ok': True, 'message': f'Password admin "{username}" berhasil direset!'})
-
 @app.post('/api/admin/reset-password')
 def reset_password_admin():
     body = json_body()
