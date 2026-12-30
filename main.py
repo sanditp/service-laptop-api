@@ -326,11 +326,131 @@ class LoginScreen(Screen):
         self.login_role = role
         self.ids.pesan_status.text = ''
         if role == 'admin':
-            self.ids.role_hint.text = 'Masuk menggunakan akun admin terdaftar di server'
-            self.ids.role_hint.color = (0.95, 0.72, 0.20, 1)
+            self.ids.role_hint.text = 'Masuk ke panel admin untuk kelola pesanan & promo'
         else:
             self.ids.role_hint.text = 'Silakan masuk ke akun pelanggan Anda'
-            self.ids.role_hint.color = (0.12, 0.16, 0.24, 1)
+
+    def buka_popup_reset_admin(self):
+        # ... biarkan kode di bawahnya tetap sama ...
+        konten = BoxLayout(orientation='vertical', padding=dp(14), spacing=dp(8))
+
+        in_user = TextInput(
+            hint_text='Username Admin (cth: admin123)',
+            multiline=False,
+            size_hint_y=None,
+            height=dp(38),
+            font_size='12sp',
+        )
+        in_key = TextInput(
+            hint_text='Kode Pemulihan Admin (ADMIN_RESET_KEY)',
+            password=True,
+            multiline=False,
+            size_hint_y=None,
+            height=dp(38),
+            font_size='12sp',
+        )
+        in_pass = TextInput(
+            hint_text='Password Admin Baru',
+            password=True,
+            multiline=False,
+            size_hint_y=None,
+            height=dp(38),
+            font_size='12sp',
+        )
+        lbl_status = Label(
+            text='Masukkan kode rahasia dari Railway Variables.',
+            font_size='11sp',
+            color=(0.35, 0.38, 0.45, 1),
+            size_hint_y=None,
+            height=dp(30),
+            halign='center',
+            text_size=(dp(260), None),
+        )
+
+        row_btn = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
+        btn_simpan = Button(
+            text='Reset Password',
+            bold=True,
+            font_size='12sp',
+            background_normal='',
+            background_color=(0.92, 0.54, 0.08, 1),
+            color=(1, 1, 1, 1),
+        )
+        btn_batal = Button(
+            text='Batal',
+            bold=True,
+            font_size='12sp',
+            background_normal='',
+            background_color=(0.55, 0.58, 0.64, 1),
+            color=(1, 1, 1, 1),
+        )
+        row_btn.add_widget(btn_simpan)
+        row_btn.add_widget(btn_batal)
+
+        konten.add_widget(in_user)
+        konten.add_widget(in_key)
+        konten.add_widget(in_pass)
+        konten.add_widget(lbl_status)
+        konten.add_widget(row_btn)
+
+        popup = Popup(
+            title='Lupa Password Admin',
+            title_color=(0.15, 0.18, 0.25, 1),
+            content=konten,
+            size_hint=(None, None),
+            size=(dp(316), dp(300)),
+            auto_dismiss=False,
+            title_align='center',
+            background='',
+            background_color=(1, 1, 1, 1),
+            separator_color=(0.92, 0.54, 0.08, 1),
+        )
+
+        def proses_reset(inst):
+            u = in_user.text.strip()
+            k = in_key.text.strip()
+            p = in_pass.text
+            if not u or not k or not p:
+                lbl_status.text = 'Semua kolom wajib diisi!'
+                lbl_status.color = (0.86, 0.20, 0.26, 1)
+                return
+
+            btn_simpan.disabled = True
+            lbl_status.text = 'Menghubungkan ke server...'
+            lbl_status.color = (0.14, 0.50, 0.86, 1)
+
+            def _worker():
+                try:
+                    res = api_request(
+                        'admin/reset-password',
+                        'POST',
+                        {'username': u, 'reset_key': k, 'new_password': p},
+                        token='',
+                        timeout=10,
+                    )
+                    msg = res.get('message', 'Password berhasil direset!')
+                    Clock.schedule_once(lambda dt: _sukses(msg), 0)
+                except Exception as exc:
+                    err = str(exc)
+                    Clock.schedule_once(lambda dt: _gagal(err), 0)
+
+            def _sukses(msg):
+                lbl_status.text = msg
+                lbl_status.color = (0.09, 0.64, 0.38, 1)
+                self.ids.username_input.text = u
+                self.ids.password_input.text = ''
+                Clock.schedule_once(lambda dt: popup.dismiss(), 1.3)
+
+            def _gagal(err):
+                btn_simpan.disabled = False
+                lbl_status.text = err
+                lbl_status.color = (0.86, 0.20, 0.26, 1)
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        btn_simpan.bind(on_release=proses_reset)
+        btn_batal.bind(on_release=popup.dismiss)
+        popup.open()
 
     def cek_login(self):
         username = self.ids.username_input.text.strip()
