@@ -5,7 +5,6 @@ import threading
 import urllib.request
 import urllib.error
 from datetime import datetime
-from pathlib import Path
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
@@ -18,6 +17,7 @@ from kivy.metrics import dp
 from kivy.properties import BooleanProperty, ListProperty, StringProperty
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
+from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.popup import Popup
@@ -31,39 +31,132 @@ Window.size = (360, 700)
 Window.clearcolor = (0.92, 0.94, 0.97, 1)
 Window.softinput_mode = 'below_target'
 
-# Konfigurasi path aplikasi (agar tetap berjalan dari folder mana pun)
+# Konfigurasi path aplikasi
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 SMTP_SENDER = os.environ.get('SMTP_SENDER', 'aplikasiservice.sandi@gmail.com')
 SMTP_APP_PASSWORD = os.environ.get('SMTP_APP_PASSWORD', '')
 ADMIN_EMAIL = os.environ.get('ADMIN_EMAIL', 'sasapratama05@gmail.com')
-API_BASE_URL = os.environ.get('SERVICE_API_URL', '').rstrip('/')
+API_BASE_URL = os.environ.get(
+    'SERVICE_API_URL',
+    'https://service-laptop-api-production.up.railway.app'
+).rstrip('/')
 API_TOKEN = ''
 API_USERNAME = ''
 API_ROLE = 'user'
 
-def api_request(path, method='GET', payload=None, token=None):
+# Cache state lokal agar UI tetap responsif dan tidak Not Responding
+_last_good_data = {
+    'users': {},
+    'admins': {},
+    'promos': [],
+    'orders': [],
+    'messages': [],
+    'service_resi': {},
+}
+_data_lock = threading.Lock()
+_fetch_in_progress = False
+
+
+def api_request(path, method='GET', payload=None, token=None, timeout=8):
     if not API_BASE_URL:
-        raise RuntimeError('SERVICE_API_URL belum diatur. Aplikasi tidak memiliki mode demo/offline.')
+        raise RuntimeError('SERVICE_API_URL belum diatur.')
     url = API_BASE_URL + '/api/' + path.lstrip('/')
     raw = None if payload is None else json.dumps(payload).encode('utf-8')
     headers = {'Accept': 'application/json'}
-    if raw is not None: headers['Content-Type'] = 'application/json'
+    if raw is not None:
+        headers['Content-Type'] = 'application/json'
     auth = API_TOKEN if token is None else token
-    if auth: headers['Authorization'] = 'Bearer ' + auth
+    if auth:
+        headers['Authorization'] = 'Bearer ' + auth
     req = urllib.request.Request(url, data=raw, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=12) as response:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
             result = json.loads(response.read().decode('utf-8'))
     except urllib.error.HTTPError as exc:
-        try: detail = json.loads(exc.read().decode('utf-8')).get('message', 'Permintaan ditolak')
-        except Exception: detail = f'HTTP {exc.code}'
+        try:
+            detail = json.loads(exc.read().decode('utf-8')).get('message', 'Permintaan ditolak')
+        except Exception:
+            detail = f'HTTP {exc.code}'
         raise RuntimeError(detail) from exc
     except (urllib.error.URLError, TimeoutError) as exc:
         raise RuntimeError('Server API tidak dapat dihubungi: ' + str(exc)) from exc
-    if not result.get('ok'): raise RuntimeError(result.get('message', 'API gagal'))
+    if not result.get('ok'):
+        raise RuntimeError(result.get('message', 'API gagal'))
     return result
 
-# Tema warna untuk kartu banner promo & voucher
+
+def waktu_sekarang():
+    return datetime.now().strftime('%d/%m %H:%M')
+
+
+def _clone_cache():
+    with _data_lock:
+        return json.loads(json.dumps(_last_good_data))
+
+
+def _set_cache(data):
+    global _last_good_data
+    data.setdefault('users', {})
+    data.setdefault('admins', {})
+    for key in ('promos', 'orders', 'messages', 'service_resi'):
+        data.setdefault(key, [] if key != 'service_resi' else {})
+    with _data_lock:
+        _last_good_data = json.loads(json.dumps(data))
+
+
+def muat_data_cache():
+    """Ambil data instan dari cache memori agar UI tidak pernah freeze."""
+    return _clone_cache()
+
+
+def segarkan_state_async(on_done=None, on_error=None):
+    """Ambil state terbaru dari Railway/TiDB di background thread."""
+    global _fetch_in_progress
+    if _fetch_in_progress or not API_TOKEN:
+        return
+    _fetch_in_progress = True
+
+    def _worker():
+        global _fetch_in_progress
+        try:
+            result = api_request('state', 'GET', timeout=8)
+            data = result.get('data') or {}
+            _set_cache(data)
+            snapshot = _clone_cache()
+            if on_done:
+                Clock.schedule_once(lambda dt: on_done(snapshot), 0)
+        except Exception as exc:
+            err_msg = str(exc)
+            if on_error:
+                Clock.schedule_once(lambda dt: on_error(err_msg), 0)
+        finally:
+            _fetch_in_progress = False
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+def simpan_data_async(data, on_done=None, on_error=None):
+    """Simpan state ke Railway/TiDB di background thread tanpa freeze UI."""
+    _set_cache(data)
+    payload = {
+        k: data.get(k, default)
+        for k, default in {'promos': [], 'orders': [], 'messages': [], 'service_resi': {}}.items()
+    }
+
+    def _worker():
+        try:
+            api_request('state', 'PUT', {'data': payload}, timeout=10)
+            if on_done:
+                Clock.schedule_once(lambda dt: on_done(), 0)
+        except Exception as exc:
+            err_msg = str(exc)
+            if on_error:
+                Clock.schedule_once(lambda dt: on_error(err_msg), 0)
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+# Tema warna kartu banner promo & voucher
 PROMO_THEMES = {
     'sunset': {
         'bg': [0.86, 0.22, 0.27, 1],
@@ -98,34 +191,123 @@ STATUS_COLORS = {
     'Ditolak': [0.86, 0.20, 0.26, 1],
 }
 
-_last_good_data = None
+
+# ==========================================
+# HELPER FUNCTIONS (UI, CHAT, ORDER, EMAIL)
+# ==========================================
+def _bind_bg(widget, rgba, radius=dp(8)):
+    with widget.canvas.before:
+        Color(*rgba)
+        rect = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[radius])
+
+    def _update_rect(instance, value):
+        rect.pos = instance.pos
+        rect.size = instance.size
+
+    widget.bind(pos=_update_rect, size=_update_rect)
 
 
-def waktu_sekarang():
-    return datetime.now().strftime('%d/%m %H:%M')
+def hitung_unread_user(data, username):
+    if not username:
+        return 0
+    return sum(
+        1 for m in data.get('messages', [])
+        if m.get('user') == username
+        and m.get('sender') == 'admin'
+        and not m.get('read_by_user', False)
+    )
 
 
-def muat_data():
-    """Ambil state bersama dari MySQL melalui PHP API. Tidak ada fallback demo."""
-    global _last_good_data
-    result = api_request('state', 'GET')
-    data = result.get('data') or {}
-    data.setdefault('users', {})
-    data.setdefault('admins', {})
-    for key in ('promos', 'orders', 'messages', 'service_resi'):
-        data.setdefault(key, [] if key != 'service_resi' else {})
-    _last_good_data = data
-    return json.loads(json.dumps(data))
+def hitung_total_unread_admin(data):
+    return sum(
+        1 for m in data.get('messages', [])
+        if m.get('sender') == 'user'
+        and not m.get('read_by_admin', False)
+    )
 
 
-def simpan_data(data):
-    """Simpan perubahan ke server; kegagalan API ditampilkan, tidak disimpan lokal."""
-    global _last_good_data
-    payload = {k: data.get(k, default) for k, default in {
-        'promos': [], 'orders': [], 'messages': [], 'service_resi': {}
-    }.items()}
-    api_request('state', 'PUT', {'data': payload})
-    _last_good_data = json.loads(json.dumps(data))
+def hitung_pesanan_baru(data):
+    return sum(
+        1 for o in data.get('orders', [])
+        if o.get('status') == 'Menunggu Verifikasi'
+    )
+
+
+def tambah_pesan_db(target_user, sender, text, on_done=None):
+    data = muat_data_cache()
+    msgs = data.setdefault('messages', [])
+    next_id = max([m.get('id', 0) for m in msgs], default=0) + 1
+    msgs.append({
+        'id': next_id,
+        'user': target_user,
+        'sender': sender,
+        'text': text,
+        'time': waktu_sekarang(),
+        'read_by_admin': (sender == 'admin'),
+        'read_by_user': (sender == 'user'),
+    })
+    simpan_data_async(data, on_done=on_done)
+
+
+def buat_pesanan_baru(username, layanan, harga='', kode_promo='', catatan='', bukti_file=''):
+    data = muat_data_cache()
+    orders = data.setdefault('orders', [])
+    next_id = max([o.get('id', 0) for o in orders], default=0) + 1
+    order_code = f'ORD-{next_id:03d}'
+    order = {
+        'id': next_id,
+        'order_code': order_code,
+        'user': username,
+        'layanan': layanan,
+        'harga': harga if harga else '-',
+        'kode_promo': kode_promo if kode_promo else '-',
+        'catatan': catatan if catatan else '-',
+        'bukti_file': bukti_file if bukti_file else '-',
+        'status': 'Menunggu Verifikasi',
+        'waktu': waktu_sekarang(),
+    }
+    orders.append(order)
+
+    msgs = data.setdefault('messages', [])
+    next_msg_id = max([m.get('id', 0) for m in msgs], default=0) + 1
+    msgs.append({
+        'id': next_msg_id,
+        'user': username,
+        'sender': 'user',
+        'text': f'[PESANAN BARU {order_code}]\nLayanan: {layanan}\nHarga: {order["harga"]}\nStatus: Menunggu Verifikasi',
+        'time': waktu_sekarang(),
+        'read_by_admin': False,
+        'read_by_user': True,
+    })
+
+    simpan_data_async(data)
+    return order
+
+
+def kirim_email_smtp_async(subject, body, on_success=None, on_error=None):
+    def _worker():
+        if not SMTP_APP_PASSWORD:
+            if on_error:
+                Clock.schedule_once(lambda dt: on_error('SMTP_APP_PASSWORD belum diatur'))
+            return
+        try:
+            msg = MIMEMultipart()
+            msg['From'] = SMTP_SENDER
+            msg['To'] = ADMIN_EMAIL
+            msg['Subject'] = subject
+            msg.attach(MIMEText(body, 'plain'))
+
+            with smtplib.SMTP_SSL('smtp.gmail.com', 465, timeout=15) as server:
+                server.login(SMTP_SENDER, SMTP_APP_PASSWORD)
+                server.send_message(msg)
+            if on_success:
+                Clock.schedule_once(lambda dt: on_success())
+        except Exception as exc:
+            if on_error:
+                err_msg = str(exc)
+                Clock.schedule_once(lambda dt: on_error(err_msg))
+
+    threading.Thread(target=_worker, daemon=True).start()
 
 
 # ==========================================
@@ -151,33 +333,56 @@ class LoginScreen(Screen):
             self.ids.role_hint.color = (0.12, 0.16, 0.24, 1)
 
     def cek_login(self):
-        global API_TOKEN, API_USERNAME, API_ROLE
         username = self.ids.username_input.text.strip()
         password = self.ids.password_input.text
         label_status = self.ids.pesan_status
         if not username or not password:
             label_status.text = 'Username dan password wajib diisi!'
             return
-        try:
-            result = api_request('login', 'POST', {'username': username, 'password': password}, token='')
-            role = result['user']['role']
-            if role != self.login_role:
-                label_status.text = 'Jenis akun tidak sesuai tab yang dipilih.'
-                return
-            API_TOKEN = result['token']
-            API_USERNAME = username
-            API_ROLE = role
-            app = App.get_running_app()
-            app.current_user = username
-            app.current_role = role
-            self.target_screen = 'admin_dashboard' if role == 'admin' else 'dashboard'
-            label_status.text = ''
-            self.tampilkan_loading_keren('AUTENTIKASI ADMIN' if role == 'admin' else 'AUTENTIKASI AKUN')
-            Clock.schedule_once(self.tahap_dua_loading, 0.5)
-            Clock.schedule_once(self.tahap_tiga_loading, 1.0)
-            Clock.schedule_once(self.proses_masuk_dashboard, 1.5)
-        except Exception as exc:
-            label_status.text = str(exc)
+
+        label_status.text = 'Menghubungkan ke server...'
+        self.tampilkan_loading_keren('AUTENTIKASI ADMIN' if self.login_role == 'admin' else 'AUTENTIKASI AKUN')
+
+        def _worker():
+            try:
+                result = api_request('login', 'POST', {'username': username, 'password': password}, token='')
+                Clock.schedule_once(lambda dt: self._login_selesai(result, username), 0)
+            except Exception as exc:
+                err_msg = str(exc)
+                Clock.schedule_once(lambda dt: self._login_gagal(err_msg), 0)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _login_selesai(self, result, username):
+        global API_TOKEN, API_USERNAME, API_ROLE
+        role = result['user']['role']
+        if role != self.login_role:
+            if self.loading_popup:
+                self.loading_popup.dismiss()
+            self.ids.pesan_status.text = 'Jenis akun tidak sesuai tab yang dipilih.'
+            return
+
+        API_TOKEN = result['token']
+        API_USERNAME = username
+        API_ROLE = role
+        app = App.get_running_app()
+        app.current_user = username
+        app.current_role = role
+        self.target_screen = 'admin_dashboard' if role == 'admin' else 'dashboard'
+        self.ids.pesan_status.text = ''
+
+        if self.label_loading_status:
+            tujuan = 'Panel Admin' if self.target_screen == 'admin_dashboard' else 'Dashboard'
+            self.label_loading_status.text = f'Login Berhasil! Memuat {tujuan}...'
+            self.label_loading_status.color = (0.1, 0.7, 0.4, 1)
+
+        segarkan_state_async()
+        Clock.schedule_once(self.proses_masuk_dashboard, 0.6)
+
+    def _login_gagal(self, err_msg):
+        if self.loading_popup:
+            self.loading_popup.dismiss()
+        self.ids.pesan_status.text = err_msg
 
     def tampilkan_loading_keren(self, judul='AUTENTIKASI AKUN'):
         layout_loading = BoxLayout(orientation='vertical', padding=20, spacing=12)
@@ -192,7 +397,7 @@ class LoginScreen(Screen):
             height=dp(30),
         ))
         self.label_loading_status = Label(
-            text='Menghubungkan ke server lokal...',
+            text='Memverifikasi data ke server...',
             font_size='13sp',
             halign='center',
             valign='middle',
@@ -205,24 +410,13 @@ class LoginScreen(Screen):
             title_color=(0.2, 0.2, 0.2, 1),
             content=layout_loading,
             size_hint=(None, None),
-            size=(dp(300), dp(180)),
+            size=(dp(300), dp(170)),
             auto_dismiss=False,
             separator_color=(0.1, 0.7, 0.5, 1),
             background='',
             background_color=(1, 1, 1, 1),
         )
         self.loading_popup.open()
-
-    def tahap_dua_loading(self, dt):
-        if self.label_loading_status:
-            self.label_loading_status.text = 'Memverifikasi data pengguna...'
-            self.label_loading_status.color = (0.9, 0.5, 0.1, 1)
-
-    def tahap_tiga_loading(self, dt):
-        if self.label_loading_status:
-            tujuan = 'Panel Admin' if self.target_screen == 'admin_dashboard' else 'Dashboard'
-            self.label_loading_status.text = f'Login Berhasil! Memuat {tujuan}...'
-            self.label_loading_status.color = (0.1, 0.7, 0.4, 1)
 
     def proses_masuk_dashboard(self, dt):
         if self.loading_popup:
@@ -245,16 +439,30 @@ class RegisterScreen(Screen):
             status_label.text = 'Username dan password wajib diisi!'
             status_label.color = (0.9, 0.2, 0.3, 1)
             return
-        try:
-            api_request('register', 'POST', {'username': new_user, 'password': new_pass}, token='')
-            status_label.text = 'Akun berhasil dibuat di server. Silakan login.'
-            status_label.color = (0.1, 0.7, 0.4, 1)
-            self.ids.reg_username.text = ''
-            self.ids.reg_password.text = ''
-            Clock.schedule_once(self.pindah_ke_login, 1.3)
-        except Exception as exc:
-            status_label.text = str(exc)
-            status_label.color = (0.9, 0.2, 0.3, 1)
+
+        status_label.text = 'Mendaftarkan akun ke server...'
+        status_label.color = (0.15, 0.55, 0.85, 1)
+
+        def _worker():
+            try:
+                api_request('register', 'POST', {'username': new_user, 'password': new_pass}, token='')
+                Clock.schedule_once(lambda dt: self._daftar_sukses(), 0)
+            except Exception as exc:
+                err_msg = str(exc)
+                Clock.schedule_once(lambda dt: self._daftar_gagal(err_msg), 0)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _daftar_sukses(self):
+        self.ids.reg_status.text = 'Akun berhasil dibuat di server. Silakan login.'
+        self.ids.reg_status.color = (0.1, 0.7, 0.4, 1)
+        self.ids.reg_username.text = ''
+        self.ids.reg_password.text = ''
+        Clock.schedule_once(self.pindah_ke_login, 1.3)
+
+    def _daftar_gagal(self, err_msg):
+        self.ids.reg_status.text = err_msg
+        self.ids.reg_status.color = (0.9, 0.2, 0.3, 1)
 
     def pindah_ke_login(self, dt):
         self.ids.reg_status.text = ''
@@ -360,8 +568,9 @@ class BerandaContentWidget(BoxLayout):
             self.auto_slide_event.cancel()
             self.auto_slide_event = None
 
-    def segarkan_data(self, force=False):
-        data = muat_data()
+    def segarkan_data(self, force=False, data=None):
+        if data is None:
+            data = muat_data_cache()
         promos = data.get('promos', [])
         sig = json.dumps(promos, sort_keys=True)
         if not force and sig == self.last_promo_sig:
@@ -374,12 +583,11 @@ class BerandaContentWidget(BoxLayout):
         voucher_box.clear_widgets()
 
         if not promos:
-            kosong = Label(
+            carousel.add_widget(Label(
                 text='Belum ada promo aktif saat ini.',
                 color=(0.9, 0.9, 0.95, 1),
                 font_size='14sp',
-            )
-            carousel.add_widget(kosong)
+            ))
             self.update_dots(0)
             return
 
@@ -421,7 +629,6 @@ class BerandaContentWidget(BoxLayout):
             carousel.load_next()
         else:
             carousel.load_previous()
-        # Reset jeda timer setelah user menggeser manual
         self.mulai_timer()
 
 
@@ -447,21 +654,17 @@ class StatusContentWidget(BoxLayout):
             label_hasil.color = (0.9, 0.2, 0.3, 1)
             return
 
-        data = muat_data()
-
-        # Cek di daftar pesanan asli terlebih dahulu
-        for o in data['orders']:
-            if o['order_code'].upper() == input_resi:
+        data = muat_data_cache()
+        for o in data.get('orders', []):
+            if o.get('order_code', '').upper() == input_resi:
                 label_hasil.text = (
                     f"{o['order_code']} - {o['layanan']}\n"
                     f"Status: {o['status']}\n"
                     f"Harga: {o['harga']} | Waktu: {o['waktu']}"
                 )
-                c = STATUS_COLORS.get(o['status'], [0.1, 0.5, 0.3, 1])
-                label_hasil.color = tuple(c)
+                label_hasil.color = tuple(STATUS_COLORS.get(o['status'], [0.1, 0.5, 0.3, 1]))
                 return
 
-        # Cek di database resi contoh
         database_resi = data.get('service_resi', {})
         if input_resi in database_resi:
             label_hasil.text = f'Nama Produk : {input_resi}\n{database_resi[input_resi]}'
@@ -470,10 +673,11 @@ class StatusContentWidget(BoxLayout):
             label_hasil.text = 'Nomor Service / Pesanan tidak ditemukan!'
             label_hasil.color = (0.9, 0.2, 0.3, 1)
 
-    def segarkan_data(self, force=False):
+    def segarkan_data(self, force=False, data=None):
+        if data is None:
+            data = muat_data_cache()
         app = App.get_running_app()
-        data = muat_data()
-        my_orders = [o for o in data['orders'] if o['user'] == app.current_user]
+        my_orders = [o for o in data.get('orders', []) if o.get('user') == app.current_user]
         my_orders.sort(key=lambda x: x.get('id', 0), reverse=True)
 
         sig = json.dumps(my_orders, sort_keys=True)
@@ -604,7 +808,6 @@ class ChatContentWidget(BoxLayout):
         self.last_sig = ''
         self.on_back_callback = None
         Clock.schedule_once(lambda dt: self._setup_quick_replies(), 0)
-        Clock.schedule_once(lambda dt: self.segarkan_data(force=True), 0.05)
 
     def konfigurasi(self, partner_username, viewer_role, title, subtitle,
                     avatar_char, show_back=False, on_back=None):
@@ -647,26 +850,26 @@ class ChatContentWidget(BoxLayout):
         app = App.get_running_app()
         return self.partner_username if self.viewer_role == 'admin' else app.current_user
 
-    def segarkan_data(self, force=False):
+    def segarkan_data(self, force=False, data=None):
         target_user = self._target_user_thread()
         if not target_user:
             return
+        if data is None:
+            data = muat_data_cache()
 
-        data = muat_data()
-        thread = [m for m in data['messages'] if m['user'] == target_user]
+        thread = [m for m in data.get('messages', []) if m.get('user') == target_user]
 
-        # Tandai pesan masuk sebagai sudah dibaca
         changed_read = False
-        for m in data['messages']:
-            if m['user'] == target_user:
-                if self.viewer_role == 'user' and m['sender'] == 'admin' and not m.get('read_by_user', False):
+        for m in data.get('messages', []):
+            if m.get('user') == target_user:
+                if self.viewer_role == 'user' and m.get('sender') == 'admin' and not m.get('read_by_user', False):
                     m['read_by_user'] = True
                     changed_read = True
-                elif self.viewer_role == 'admin' and m['sender'] == 'user' and not m.get('read_by_admin', False):
+                elif self.viewer_role == 'admin' and m.get('sender') == 'user' and not m.get('read_by_admin', False):
                     m['read_by_admin'] = True
                     changed_read = True
         if changed_read:
-            simpan_data(data)
+            simpan_data_async(data)
 
         sig = json.dumps(thread, sort_keys=True)
         if not force and sig == self.last_sig:
@@ -699,12 +902,8 @@ class ChatContentWidget(BoxLayout):
             scroll.scroll_y = 0
 
     def _buat_bubble(self, msg):
-        is_mine = (msg['sender'] == self.viewer_role)
-        row = BoxLayout(
-            orientation='horizontal',
-            size_hint_y=None,
-            padding=[dp(4), dp(2)],
-        )
+        is_mine = (msg.get('sender') == self.viewer_role)
+        row = BoxLayout(orientation='horizontal', size_hint_y=None, padding=[dp(4), dp(2)])
 
         max_text_w = dp(215)
         pad_x = dp(12)
@@ -713,10 +912,10 @@ class ChatContentWidget(BoxLayout):
         text_color = (1, 1, 1, 1) if is_mine else (0.14, 0.18, 0.24, 1)
         meta_color = (0.86, 0.94, 1, 1) if is_mine else (0.48, 0.52, 0.58, 1)
         bubble_bg = (0.12, 0.50, 0.84, 1) if is_mine else (1, 1, 1, 1)
-        pengirim_label = 'Anda' if is_mine else ('Admin' if msg['sender'] == 'admin' else msg['user'])
+        pengirim_label = 'Anda' if is_mine else ('Admin' if msg.get('sender') == 'admin' else msg.get('user', ''))
 
         lbl_msg = Label(
-            text=msg['text'],
+            text=msg.get('text', ''),
             font_size='13sp',
             color=text_color,
             size_hint=(None, None),
@@ -725,8 +924,7 @@ class ChatContentWidget(BoxLayout):
             text_size=(None, None),
         )
         lbl_msg.texture_update()
-        natural_w = lbl_msg.texture_size[0]
-        if natural_w > max_text_w:
+        if lbl_msg.texture_size[0] > max_text_w:
             lbl_msg.text_size = (max_text_w, None)
             lbl_msg.texture_update()
         msg_w = max(dp(36), min(max_text_w, lbl_msg.texture_size[0]))
@@ -734,7 +932,7 @@ class ChatContentWidget(BoxLayout):
         lbl_msg.size = (msg_w, msg_h)
 
         lbl_meta = Label(
-            text=f"{pengirim_label}  {msg['time']}",
+            text=f"{pengirim_label}  {msg.get('time', '')}",
             font_size='10sp',
             color=meta_color,
             size_hint=(None, None),
@@ -786,9 +984,9 @@ class ChatContentWidget(BoxLayout):
         if not target_user:
             return
 
-        tambah_pesan_db(target_user, self.viewer_role, teks)
         if teks_cepat is None:
             self.ids.chat_input.text = ''
+        tambah_pesan_db(target_user, self.viewer_role, teks)
         self.segarkan_data(force=True)
 
     def kembali(self):
@@ -804,11 +1002,12 @@ class ProfileContentWidget(BoxLayout):
         super(ProfileContentWidget, self).__init__(**kwargs)
         Clock.schedule_once(lambda dt: self.segarkan_data(), 0)
 
-    def segarkan_data(self):
+    def segarkan_data(self, data=None):
+        if data is None:
+            data = muat_data_cache()
         app = App.get_running_app()
-        data = muat_data()
         uname = app.current_user if app.current_user else 'user'
-        jml_order = sum(1 for o in data['orders'] if o['user'] == uname)
+        jml_order = sum(1 for o in data.get('orders', []) if o.get('user') == uname)
 
         self.ids.prof_initial.text = uname[0].upper()
         if uname.lower() == 'sandi':
@@ -825,6 +1024,10 @@ class ProfileContentWidget(BoxLayout):
         App.get_running_app().buka_chat_user()
 
     def logout(self):
+        global API_TOKEN, API_USERNAME, API_ROLE
+        API_TOKEN = ''
+        API_USERNAME = ''
+        API_ROLE = 'user'
         app = App.get_running_app()
         app.current_user = ''
         app.root.transition = SlideTransition(direction='right')
@@ -844,8 +1047,9 @@ class DashboardScreen(Screen):
         target = self.pending_tab if self.pending_tab else 'beranda'
         self.pending_tab = None
         self.ganti_tab(target)
+        segarkan_state_async(on_done=self._terapkan_data_baru)
         self._hentikan_poll()
-        self.poll_event = Clock.schedule_interval(self._poll_update, 2.0)
+        self.poll_event = Clock.schedule_interval(self._poll_update, 6.0)
 
     def on_leave(self):
         self._hentikan_poll()
@@ -858,13 +1062,17 @@ class DashboardScreen(Screen):
             self.poll_event = None
 
     def _poll_update(self, dt):
-        self._update_chat_badge()
-        if self.active_widget is not None and hasattr(self.active_widget, 'segarkan_data'):
-            self.active_widget.segarkan_data()
+        segarkan_state_async(on_done=self._terapkan_data_baru)
 
-    def _update_chat_badge(self):
+    def _terapkan_data_baru(self, data):
+        self._update_chat_badge(data)
+        if self.active_widget is not None and hasattr(self.active_widget, 'segarkan_data'):
+            self.active_widget.segarkan_data(data=data)
+
+    def _update_chat_badge(self, data=None):
+        if data is None:
+            data = muat_data_cache()
         app = App.get_running_app()
-        data = muat_data()
         unread = hitung_unread_user(data, app.current_user)
         self.ids.nav_chat.text = f'Chat ({unread})' if unread > 0 else 'Chat'
 
@@ -901,7 +1109,7 @@ class DashboardScreen(Screen):
 
 
 # ==========================================
-# 7. PANEL ADMIN (PESANAN, CHAT, PROMO, PROFIL)
+# 7. PANEL ADMIN (PESANAN, CHAT, PROMO, AKUN, PROFIL)
 # ==========================================
 class AdminOrdersWidget(BoxLayout):
     filter_aktif = StringProperty('Semua')
@@ -915,15 +1123,16 @@ class AdminOrdersWidget(BoxLayout):
         self.filter_aktif = nama_filter
         self.segarkan_data(force=True)
 
-    def segarkan_data(self, force=False):
-        data = muat_data()
-        orders = list(data['orders'])
+    def segarkan_data(self, force=False, data=None):
+        if data is None:
+            data = muat_data_cache()
+        orders = list(data.get('orders', []))
         orders.sort(key=lambda x: x.get('id', 0), reverse=True)
 
         total = len(orders)
-        baru = sum(1 for o in orders if o['status'] == 'Menunggu Verifikasi')
-        proses = sum(1 for o in orders if o['status'] == 'Proses Pengerjaan')
-        selesai = sum(1 for o in orders if o['status'] == 'Selesai')
+        baru = sum(1 for o in orders if o.get('status') == 'Menunggu Verifikasi')
+        proses = sum(1 for o in orders if o.get('status') == 'Proses Pengerjaan')
+        selesai = sum(1 for o in orders if o.get('status') == 'Selesai')
 
         self.ids.stat_total.text = str(total)
         self.ids.stat_baru.text = str(baru)
@@ -931,11 +1140,11 @@ class AdminOrdersWidget(BoxLayout):
         self.ids.stat_selesai.text = str(selesai)
 
         if self.filter_aktif == 'Menunggu':
-            tampil = [o for o in orders if o['status'] == 'Menunggu Verifikasi']
+            tampil = [o for o in orders if o.get('status') == 'Menunggu Verifikasi']
         elif self.filter_aktif == 'Proses':
-            tampil = [o for o in orders if o['status'] == 'Proses Pengerjaan']
+            tampil = [o for o in orders if o.get('status') == 'Proses Pengerjaan']
         elif self.filter_aktif == 'Selesai':
-            tampil = [o for o in orders if o['status'] == 'Selesai']
+            tampil = [o for o in orders if o.get('status') == 'Selesai']
         else:
             tampil = orders
 
@@ -1050,7 +1259,6 @@ class AdminOrdersWidget(BoxLayout):
                 shorten_from='right',
             ))
 
-        # Baris tombol aksi admin
         row_btn = BoxLayout(size_hint_y=None, height=dp(32), spacing=dp(6))
         oid = order['id']
         uname = order['user']
@@ -1089,18 +1297,17 @@ class AdminOrdersWidget(BoxLayout):
         return card
 
     def ubah_status(self, order_id, status_baru):
-        data = muat_data()
+        data = muat_data_cache()
         target_order = None
-        for o in data['orders']:
-            if o['id'] == order_id:
+        for o in data.get('orders', []):
+            if o.get('id') == order_id:
                 o['status'] = status_baru
                 target_order = o
                 break
         if target_order is None:
             return
 
-        # Otomatis kirim pesan update status ke chat user
-        msgs = data['messages']
+        msgs = data.setdefault('messages', [])
         next_msg_id = max([m.get('id', 0) for m in msgs], default=0) + 1
         msgs.append({
             'id': next_msg_id,
@@ -1114,8 +1321,8 @@ class AdminOrdersWidget(BoxLayout):
             'read_by_admin': True,
             'read_by_user': False,
         })
-        simpan_data(data)
-        self.segarkan_data(force=True)
+        simpan_data_async(data)
+        self.segarkan_data(force=True, data=data)
 
 
 class AdminChatListWidget(BoxLayout):
@@ -1124,18 +1331,21 @@ class AdminChatListWidget(BoxLayout):
         self.last_sig = ''
         Clock.schedule_once(lambda dt: self.segarkan_data(force=True), 0)
 
-    def segarkan_data(self, force=False):
-        data = muat_data()
-        user_set = set(data['users'].keys())
-        for m in data['messages']:
-            user_set.add(m['user'])
-        for o in data['orders']:
-            user_set.add(o['user'])
+    def segarkan_data(self, force=False, data=None):
+        if data is None:
+            data = muat_data_cache()
+        user_set = set((data.get('users') or {}).keys())
+        for m in data.get('messages', []):
+            if m.get('user'):
+                user_set.add(m['user'])
+        for o in data.get('orders', []):
+            if o.get('user'):
+                user_set.add(o['user'])
 
         ringkasan_users = []
         for uname in user_set:
-            thread = [m for m in data['messages'] if m['user'] == uname]
-            unread = sum(1 for m in thread if m['sender'] == 'user' and not m.get('read_by_admin', False))
+            thread = [m for m in data.get('messages', []) if m.get('user') == uname]
+            unread = sum(1 for m in thread if m.get('sender') == 'user' and not m.get('read_by_admin', False))
             last_msg = thread[-1] if thread else None
             last_id = last_msg['id'] if last_msg else 0
             preview = last_msg['text'].replace('\n', ' ') if last_msg else 'Belum ada pesan'
@@ -1242,15 +1452,9 @@ class AdminChatListWidget(BoxLayout):
             right.add_widget(Label(text='', size_hint_y=None, height=dp(22)))
         btn_wrap.add_widget(right)
 
-        # Jadikan seluruh area card bisa diklik dengan overlay transparan
-        overlay = Button(
-            text='',
-            background_normal='',
-            background_color=(0, 0, 0, 0),
-        )
+        overlay = Button(text='', background_normal='', background_color=(0, 0, 0, 0))
         overlay.bind(on_release=lambda inst, _u=item['user']: App.get_running_app().buka_chat_admin(_u))
 
-        from kivy.uix.floatlayout import FloatLayout
         holder = FloatLayout(size_hint_y=None, height=dp(72))
         btn_wrap.size_hint = (1, 1)
         btn_wrap.pos_hint = {'x': 0, 'y': 0}
@@ -1287,8 +1491,8 @@ class AdminPromoWidget(BoxLayout):
             msg.color = (0.90, 0.20, 0.26, 1)
             return
 
-        data = muat_data()
-        promos = data['promos']
+        data = muat_data_cache()
+        promos = data.setdefault('promos', [])
         next_id = max([p.get('id', 0) for p in promos], default=0) + 1
         promos.insert(0, {
             'id': next_id,
@@ -1303,7 +1507,7 @@ class AdminPromoWidget(BoxLayout):
             'masa_berlaku': 'Terbaru',
             'tema': self.tema_aktif,
         })
-        simpan_data(data)
+        simpan_data_async(data)
 
         for field_id in (
             'promo_judul', 'promo_subjudul', 'promo_harga_normal',
@@ -1313,17 +1517,18 @@ class AdminPromoWidget(BoxLayout):
 
         msg.text = 'Promo baru dipublikasikan ke Beranda User!'
         msg.color = (0.09, 0.64, 0.38, 1)
-        self.segarkan_data(force=True)
+        self.segarkan_data(force=True, data=data)
 
     def hapus_promo(self, promo_id):
-        data = muat_data()
-        data['promos'] = [p for p in data['promos'] if p['id'] != promo_id]
-        simpan_data(data)
-        self.segarkan_data(force=True)
+        data = muat_data_cache()
+        data['promos'] = [p for p in data.get('promos', []) if p.get('id') != promo_id]
+        simpan_data_async(data)
+        self.segarkan_data(force=True, data=data)
 
-    def segarkan_data(self, force=False):
-        data = muat_data()
-        promos = data['promos']
+    def segarkan_data(self, force=False, data=None):
+        if data is None:
+            data = muat_data_cache()
+        promos = data.get('promos', [])
         sig = json.dumps(promos, sort_keys=True)
         if not force and sig == self.last_sig:
             return
@@ -1397,19 +1602,152 @@ class AdminPromoWidget(BoxLayout):
             box.add_widget(row)
 
 
+class AdminUsersWidget(BoxLayout):
+    """Menu Admin: Daftar akun terdaftar & Buat akun baru langsung masuk ke TiDB."""
+
+    def __init__(self, **kwargs):
+        super(AdminUsersWidget, self).__init__(**kwargs)
+        self.last_sig = ''
+        Clock.schedule_once(lambda dt: self.segarkan_data(force=True), 0)
+
+    def tambah_akun(self, role='user'):
+        u = self.ids.admin_new_username.text.strip()
+        p = self.ids.admin_new_password.text
+        status_lbl = self.ids.admin_user_status
+
+        if not u or not p:
+            status_lbl.text = 'Username dan password wajib diisi!'
+            status_lbl.color = (0.86, 0.20, 0.26, 1)
+            return
+
+        status_lbl.text = f'Menyimpan akun {role} ke TiDB...'
+        status_lbl.color = (0.14, 0.50, 0.86, 1)
+
+        def _worker():
+            try:
+                api_request(
+                    'register',
+                    'POST',
+                    {'username': u, 'password': p, 'role': role},
+                    token=API_TOKEN,
+                    timeout=10,
+                )
+                Clock.schedule_once(lambda dt: self._tambah_sukses(u, role), 0)
+            except Exception as exc:
+                err_msg = str(exc)
+                Clock.schedule_once(lambda dt: self._tambah_gagal(err_msg), 0)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _tambah_sukses(self, username, role):
+        self.ids.admin_new_username.text = ''
+        self.ids.admin_new_password.text = ''
+        self.ids.admin_user_status.text = f'Akun "{username}" ({role}) tersimpan di TiDB!'
+        self.ids.admin_user_status.color = (0.09, 0.64, 0.38, 1)
+        segarkan_state_async(on_done=lambda d: self.segarkan_data(force=True, data=d))
+
+    def _tambah_gagal(self, err_msg):
+        self.ids.admin_user_status.text = err_msg
+        self.ids.admin_user_status.color = (0.86, 0.20, 0.26, 1)
+
+    def segarkan_data(self, force=False, data=None):
+        if data is None:
+            data = muat_data_cache()
+        users_dict = data.get('users') or {}
+        admins_dict = data.get('admins') or {}
+
+        semua_akun = []
+        for uname in sorted(admins_dict.keys()):
+            semua_akun.append({'username': uname, 'role': 'admin'})
+        for uname in sorted(users_dict.keys()):
+            if uname not in admins_dict:
+                semua_akun.append({'username': uname, 'role': 'user'})
+
+        sig = json.dumps(semua_akun, sort_keys=True)
+        if not force and sig == self.last_sig:
+            return
+        self.last_sig = sig
+
+        self.ids.admin_users_count.text = f'AKUN TERDAFTAR ({len(semua_akun)})'
+        box = self.ids.admin_users_list
+        box.clear_widgets()
+
+        if not semua_akun:
+            box.add_widget(Label(
+                text='Belum ada akun terdaftar.',
+                color=(0.45, 0.50, 0.58, 1),
+                font_size='12sp',
+                size_hint_y=None,
+                height=dp(50),
+            ))
+            return
+
+        for akun in semua_akun:
+            card = BoxLayout(
+                orientation='horizontal',
+                padding=dp(10),
+                spacing=dp(10),
+                size_hint_y=None,
+                height=dp(54),
+            )
+            _bind_bg(card, (1, 1, 1, 1), radius=dp(12))
+
+            warna_avatar = (0.90, 0.54, 0.08, 1) if akun['role'] == 'admin' else (0.14, 0.50, 0.86, 1)
+            avatar = Label(
+                text=akun['username'][:1].upper(),
+                font_size='16sp',
+                bold=True,
+                color=(1, 1, 1, 1),
+                size_hint=(None, None),
+                size=(dp(34), dp(34)),
+                pos_hint={'center_y': 0.5},
+            )
+            _bind_bg(avatar, warna_avatar, radius=dp(17))
+            card.add_widget(avatar)
+
+            card.add_widget(Label(
+                text=f"[b]{escape_markup(akun['username'])}[/b]",
+                markup=True,
+                font_size='13sp',
+                color=(0.14, 0.18, 0.25, 1),
+                halign='left',
+                valign='middle',
+                text_size=(dp(170), None),
+            ))
+
+            badge = Label(
+                text=f"[b]{akun['role'].upper()}[/b]",
+                markup=True,
+                font_size='10sp',
+                color=(1, 1, 1, 1),
+                size_hint=(None, None),
+                size=(dp(60), dp(24)),
+                pos_hint={'center_y': 0.5},
+            )
+            _bind_bg(badge, warna_avatar, radius=dp(8))
+            card.add_widget(badge)
+
+            box.add_widget(card)
+
+
 class AdminProfileWidget(BoxLayout):
     def __init__(self, **kwargs):
         super(AdminProfileWidget, self).__init__(**kwargs)
         Clock.schedule_once(lambda dt: self.segarkan_data(), 0)
 
-    def segarkan_data(self):
-        data = muat_data()
-        self.ids.adm_stat_users.text = f"{len(data['users'])} Pelanggan"
-        self.ids.adm_stat_orders.text = f"{len(data['orders'])} Pesanan"
-        self.ids.adm_stat_promos.text = f"{len(data['promos'])} Promo Aktif"
+    def segarkan_data(self, data=None):
+        if data is None:
+            data = muat_data_cache()
+        self.ids.adm_stat_users.text = f"{len(data.get('users', {}))} Pelanggan"
+        self.ids.adm_stat_orders.text = f"{len(data.get('orders', []))} Pesanan"
+        self.ids.adm_stat_promos.text = f"{len(data.get('promos', []))} Promo Aktif"
         self.ids.adm_stat_unread.text = f"{hitung_total_unread_admin(data)} Pesan Baru"
 
     def logout(self):
+        global API_TOKEN, API_USERNAME, API_ROLE
+        API_TOKEN = ''
+        API_USERNAME = ''
+        API_ROLE = 'user'
         app = App.get_running_app()
         app.current_user = ''
         app.current_role = 'user'
@@ -1430,8 +1768,9 @@ class AdminDashboardScreen(Screen):
         target = self.pending_tab if self.pending_tab else self.tab_aktif
         self.pending_tab = None
         self.ganti_tab(target)
+        segarkan_state_async(on_done=self._terapkan_data_baru)
         self._hentikan_poll()
-        self.poll_event = Clock.schedule_interval(self._poll_update, 2.0)
+        self.poll_event = Clock.schedule_interval(self._poll_update, 6.0)
 
     def on_leave(self):
         self._hentikan_poll()
@@ -1442,12 +1781,16 @@ class AdminDashboardScreen(Screen):
             self.poll_event = None
 
     def _poll_update(self, dt):
-        self._update_badges()
-        if self.active_widget is not None and hasattr(self.active_widget, 'segarkan_data'):
-            self.active_widget.segarkan_data()
+        segarkan_state_async(on_done=self._terapkan_data_baru)
 
-    def _update_badges(self):
-        data = muat_data()
+    def _terapkan_data_baru(self, data):
+        self._update_badges(data)
+        if self.active_widget is not None and hasattr(self.active_widget, 'segarkan_data'):
+            self.active_widget.segarkan_data(data=data)
+
+    def _update_badges(self, data=None):
+        if data is None:
+            data = muat_data_cache()
         baru = hitung_pesanan_baru(data)
         unread = hitung_total_unread_admin(data)
         self.ids.admin_badge_header.text = f'{baru} Baru' if baru > 0 else 'Aman'
@@ -1455,9 +1798,7 @@ class AdminDashboardScreen(Screen):
         self.ids.admin_nav_chat.text = f'Chat ({unread})' if unread > 0 else 'Chat'
 
     def refresh_sekarang(self):
-        self._update_badges()
-        if self.active_widget is not None and hasattr(self.active_widget, 'segarkan_data'):
-            self.active_widget.segarkan_data(force=True)
+        segarkan_state_async(on_done=lambda d: (self._update_badges(d), self.active_widget.segarkan_data(force=True, data=d) if self.active_widget and hasattr(self.active_widget, 'segarkan_data') else None))
 
     def ganti_tab(self, nama_tab):
         self.tab_aktif = nama_tab
@@ -1470,6 +1811,8 @@ class AdminDashboardScreen(Screen):
             self.active_widget = AdminChatListWidget()
         elif nama_tab == 'promo':
             self.active_widget = AdminPromoWidget()
+        elif nama_tab == 'users':
+            self.active_widget = AdminUsersWidget()
         elif nama_tab == 'profile':
             self.active_widget = AdminProfileWidget()
 
@@ -1499,8 +1842,9 @@ class AdminChatDetailScreen(Screen):
             on_back=self.kembali_ke_admin,
         )
         holder.add_widget(self.chat_widget)
+        segarkan_state_async(on_done=lambda d: self.chat_widget.segarkan_data(data=d))
         self._hentikan_poll()
-        self.poll_event = Clock.schedule_interval(self._poll, 1.5)
+        self.poll_event = Clock.schedule_interval(self._poll, 6.0)
 
     def on_leave(self):
         self._hentikan_poll()
@@ -1512,7 +1856,7 @@ class AdminChatDetailScreen(Screen):
 
     def _poll(self, dt):
         if self.chat_widget is not None:
-            self.chat_widget.segarkan_data()
+            segarkan_state_async(on_done=lambda d: self.chat_widget.segarkan_data(data=d))
 
     def kembali_ke_admin(self):
         admin_scr = self.manager.get_screen('admin_dashboard')
@@ -1578,7 +1922,6 @@ class SandiApp(App):
     current_role = StringProperty('user')
 
     def build(self):
-        # KV dan aset dicari dari folder main.py, bukan working directory terminal/IDE.
         os.chdir(APP_DIR)
         Builder.load_file(os.path.join(APP_DIR, 'login.kv'))
 
@@ -1607,10 +1950,7 @@ class SandiApp(App):
         self.root.current = 'admin_chat_detail'
 
     def tampilkan_popup(self, judul, deskripsi, harga='', kode_promo=''):
-        state = {
-            'catatan': '',
-            'bukti_file': '',
-        }
+        state = {'catatan': '', 'bukti_file': ''}
 
         konten = BoxLayout(orientation='vertical', padding=dp(14), spacing=dp(10))
         area_info = BoxLayout(orientation='vertical', size_hint_y=1, spacing=dp(8))
@@ -1654,27 +1994,9 @@ class SandiApp(App):
 
         box_tombol = BoxLayout(orientation='horizontal', spacing=dp(8), size_hint_y=None, height=dp(42))
 
-        tombol_bayar = Button(
-            text='Bayar',
-            background_normal='',
-            background_color=(0.1, 0.7, 0.4, 1),
-            bold=True,
-            font_size='12sp',
-        )
-        tombol_tanya = Button(
-            text='Chat Admin',
-            background_normal='',
-            background_color=(0.15, 0.55, 0.85, 1),
-            bold=True,
-            font_size='12sp',
-        )
-        tombol_tutup = Button(
-            text='Batal',
-            background_normal='',
-            background_color=(0.9, 0.2, 0.3, 1),
-            bold=True,
-            font_size='12sp',
-        )
+        tombol_bayar = Button(text='Bayar', background_normal='', background_color=(0.1, 0.7, 0.4, 1), bold=True, font_size='12sp')
+        tombol_tanya = Button(text='Chat Admin', background_normal='', background_color=(0.15, 0.55, 0.85, 1), bold=True, font_size='12sp')
+        tombol_tutup = Button(text='Batal', background_normal='', background_color=(0.9, 0.2, 0.3, 1), bold=True, font_size='12sp')
 
         box_tombol.add_widget(tombol_bayar)
         box_tombol.add_widget(tombol_tanya)
@@ -1713,8 +2035,6 @@ class SandiApp(App):
                 catatan=state['catatan'],
                 bukti_file=state['bukti_file'] or 'struk_transfer.jpeg',
             )
-
-            # Kirim juga notifikasi email ke admin secara async (jika SMTP aktif)
             body = (
                 f"Pesanan baru masuk!\n\n"
                 f"Order ID: {order['order_code']}\n"
@@ -1726,10 +2046,7 @@ class SandiApp(App):
                 f"Bukti: {order['bukti_file']}\n"
                 f"Waktu: {order['waktu']}"
             )
-            kirim_email_smtp_async(
-                subject=f"Pesanan Baru {order['order_code']} - {order['layanan']}",
-                body=body,
-            )
+            kirim_email_smtp_async(subject=f"Pesanan Baru {order['order_code']} - {order['layanan']}", body=body)
 
             area_info.clear_widgets()
             teks_sukses = Label(
@@ -1750,33 +2067,12 @@ class SandiApp(App):
             area_info.add_widget(teks_sukses)
 
             box_tombol.clear_widgets()
-            btn_cek = Button(
-                text='Cek Status',
-                background_normal='',
-                background_color=(0.1, 0.7, 0.4, 1),
-                bold=True,
-                font_size='12sp',
-            )
+            btn_cek = Button(text='Cek Status', background_normal='', background_color=(0.1, 0.7, 0.4, 1), bold=True, font_size='12sp')
             btn_cek.bind(on_release=buka_status_langsung)
-
-            btn_chat = Button(
-                text='Chat Admin',
-                background_normal='',
-                background_color=(0.15, 0.55, 0.85, 1),
-                bold=True,
-                font_size='12sp',
-            )
+            btn_chat = Button(text='Chat Admin', background_normal='', background_color=(0.15, 0.55, 0.85, 1), bold=True, font_size='12sp')
             btn_chat.bind(on_release=buka_chat_langsung)
-
-            btn_ok = Button(
-                text='Tutup',
-                background_normal='',
-                background_color=(0.45, 0.50, 0.58, 1),
-                bold=True,
-                font_size='12sp',
-            )
+            btn_ok = Button(text='Tutup', background_normal='', background_color=(0.45, 0.50, 0.58, 1), bold=True, font_size='12sp')
             btn_ok.bind(on_release=popup.dismiss)
-
             box_tombol.add_widget(btn_cek)
             box_tombol.add_widget(btn_chat)
             box_tombol.add_widget(btn_ok)
@@ -1793,7 +2089,7 @@ class SandiApp(App):
 
         def tampilkan_upload(instance):
             area_info.clear_widgets()
-            instruksi_upload = Label(
+            area_info.add_widget(Label(
                 text='Silakan upload bukti transfer Anda\n(otomatis terkirim ke Panel Admin)',
                 halign='center',
                 valign='middle',
@@ -1801,7 +2097,7 @@ class SandiApp(App):
                 bold=True,
                 font_size='13sp',
                 size_hint_y=0.45,
-            )
+            ))
             tombol_pilih = Button(
                 text='+ Pilih Foto/File Bukti',
                 size_hint_y=0.35,
@@ -1811,7 +2107,6 @@ class SandiApp(App):
                 font_size='12sp',
             )
             tombol_pilih.bind(on_release=simulasi_pilih_file)
-            area_info.add_widget(instruksi_upload)
             area_info.add_widget(tombol_pilih)
 
             box_tombol.clear_widgets()
@@ -1824,22 +2119,15 @@ class SandiApp(App):
         def tampilkan_qr(instance):
             state['catatan'] = input_catatan.text.strip()
             area_info.clear_widgets()
-            gambar_qr = Image(
-                source='qr_code.jpeg',
-                size_hint_y=0.80,
-                allow_stretch=True,
-            )
+            area_info.add_widget(Image(source='qr_code.jpeg', size_hint_y=0.80, allow_stretch=True))
             label_harga = f'Total: {harga}  |  ' if harga else ''
-            instruksi_qr = Label(
+            area_info.add_widget(Label(
                 text=f'{label_harga}Scan QR & simpan bukti bayar',
                 color=(0.2, 0.2, 0.25, 1),
                 bold=True,
                 font_size='12sp',
                 size_hint_y=0.20,
-            )
-            area_info.add_widget(gambar_qr)
-            area_info.add_widget(instruksi_qr)
-
+            ))
             box_tombol.clear_widgets()
             tombol_bayar.text = 'Sudah Bayar'
             tombol_bayar.unbind(on_release=tampilkan_qr)
