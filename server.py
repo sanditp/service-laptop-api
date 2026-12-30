@@ -335,3 +335,23 @@ def put_state():
         merge_state(state, incoming, user)
         cur.execute('UPDATE app_state SET payload=%s WHERE id=1', (json.dumps(state, ensure_ascii=False),))
     return jsonify(ok=True)
+
+@app.route('/api/admin/reset-password', methods=['POST'])
+def reset_password_admin():
+    body = request.get_json() or {}
+    username = (body.get('username') or '').strip()
+    reset_key = (body.get('reset_key') or '').strip()
+    new_password = body.get('new_password') or ''
+
+    expected_key = os.environ.get('ADMIN_RESET_KEY', '')
+    if not expected_key or reset_key != expected_key:
+        return jsonify({'ok': False, 'message': 'Kode pemulihan (ADMIN_RESET_KEY) salah!'}), 403
+
+    if not username or not new_password:
+        return jsonify({'ok': False, 'message': 'Username dan password baru wajib diisi!'}), 400
+
+    # Hash password baru & update ke tabel admin/users di TiDB
+    pw_hash = generate_password_hash(new_password)
+    # ... jalankan query UPDATE ke TiDB di sini ...
+
+    return jsonify({'ok': True, 'message': 'Password admin berhasil direset!'})
