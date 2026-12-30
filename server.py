@@ -374,3 +374,37 @@ def reset_password_admin():
         conn.close()
 
     return jsonify({'ok': True, 'message': f'Password admin "{username}" berhasil direset!'})
+
+@app.post('/api/admin/reset-password')
+def reset_password_admin():
+    body = json_body()
+    username = (body.get('username') or '').strip()
+    reset_key = (body.get('reset_key') or '').strip()
+    new_password = body.get('new_password') or ''
+
+    expected_key = os.environ.get('ADMIN_RESET_KEY', '')
+    if not expected_key or reset_key != expected_key:
+        raise ApiError('Kode pemulihan (ADMIN_RESET_KEY) salah atau belum diatur di Railway!', 403)
+
+    if not USERNAME_RE.fullmatch(username):
+        raise ApiError('Username 3-32 karakter: huruf, angka, titik, strip, atau garis bawah.')
+    if len(new_password) < MIN_PASSWORD:
+        raise ApiError(f'Password minimal {MIN_PASSWORD} karakter.')
+
+    pw_hash = generate_password_hash(new_password)
+
+    with transaction() as cur:
+        cur.execute("SELECT id FROM users WHERE username=%s", (username,))
+        row = cur.fetchone()
+        if row:
+            cur.execute(
+                "UPDATE users SET password_hash=%s, role='admin', is_active=1 WHERE username=%s",
+                (pw_hash, username),
+            )
+        else:
+            cur.execute(
+                "INSERT INTO users(username, password_hash, role, is_active) VALUES(%s, %s, 'admin', 1)",
+                (username, pw_hash),
+            )
+
+    return jsonify(ok=True, message=f'Password admin "{username}" berhasil direset!')
