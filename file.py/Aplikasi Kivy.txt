@@ -1,0 +1,1 @@
+Aplikasi Kivy (main.py) ──POST /api/register──► API Flask (Railway) ──INSERT INTO service-laptop──► TiDB Cloud

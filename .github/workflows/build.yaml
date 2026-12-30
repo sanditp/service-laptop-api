@@ -1,0 +1,36 @@
+name: Build APK Kivy
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v4
+
+      - name: Cache Buildozer (agar build berikutnya lebih cepat)
+        uses: actions/cache@v4
+        with:
+          path: |
+            .buildozer
+            ~/.buildozer
+          key: ${{ runner.os }}-buildozer-${{ hashFiles('buildozer.spec') }}
+
+      - name: Build APK dengan Buildozer
+        uses: ArtemSBulgakov/buildozer-action@v1
+        id: buildozer
+        with:
+          workdir: .
+          buildozer_version: stable
+          command: buildozer -v android debug
+
+      - name: Upload APK sebagai Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: service-laptop-apk
+          path: ${{ steps.buildozer.outputs.filename }}
