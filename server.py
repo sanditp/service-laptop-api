@@ -350,8 +350,27 @@ def reset_password_admin():
     if not username or not new_password:
         return jsonify({'ok': False, 'message': 'Username dan password baru wajib diisi!'}), 400
 
-    # Hash password baru & update ke tabel admin/users di TiDB
+    # PENTING: Gunakan fungsi hash yang SAMA PERSIS dengan route /api/login
     pw_hash = generate_password_hash(new_password)
-    # ... jalankan query UPDATE ke TiDB di sini ...
 
-    return jsonify({'ok': True, 'message': 'Password admin berhasil direset!'})
+    conn = get_db_connection()
+    try:
+        with conn.cursor() as cur:
+            # Cek apakah username sudah ada
+            cur.execute("SELECT id FROM users WHERE username = %s", (username,))
+            row = cur.fetchone()
+            if row:
+                cur.execute(
+                    "UPDATE users SET password_hash = %s, role = 'admin' WHERE username = %s",
+                    (pw_hash, username)
+                )
+            else:
+                cur.execute(
+                    "INSERT INTO users (username, password_hash, role) VALUES (%s, %s, 'admin')",
+                    (username, pw_hash)
+                )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return jsonify({'ok': True, 'message': f'Password admin "{username}" berhasil direset!'})
