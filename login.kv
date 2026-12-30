@@ -1,0 +1,2171 @@
+#:import SlideTransition kivy.uix.screenmanager.SlideTransition
+
+# --- KOMPONEN INPUT MODERN ---
+<ModernInput@BoxLayout>:
+    text: ''
+    hint_text: ''
+    password: False
+    size_hint_y: None
+    height: dp(52)
+
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(12)]
+        Color:
+            rgba: 0.84, 0.88, 0.94, 1
+        Line:
+            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(12))
+            width: 1
+
+    TextInput:
+        id: inner_input
+        text: root.text
+        on_text: root.text = self.text
+        hint_text: root.hint_text
+        password: root.password
+        background_normal: ''
+        background_active: ''
+        background_color: 0, 0, 0, 0
+        foreground_color: 0.08, 0.10, 0.14, 1
+        cursor_color: 0.1, 0.7, 0.5, 1
+        hint_text_color: 0.50, 0.54, 0.60, 1
+        font_size: '14sp'
+        multiline: False
+        padding: [dp(16), (self.height - self.line_height) / 2, dp(16), (self.height - self.line_height) / 2]
+
+<CompactInput@BoxLayout>:
+    text: ''
+    hint_text: ''
+    size_hint_y: None
+    height: dp(40)
+
+    canvas.before:
+        Color:
+            rgba: 0.96, 0.97, 0.99, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(10)]
+        Color:
+            rgba: 0.82, 0.86, 0.92, 1
+        Line:
+            rounded_rectangle: (self.x, self.y, self.width, self.height, dp(10))
+            width: 1
+
+    TextInput:
+        text: root.text
+        on_text: root.text = self.text
+        hint_text: root.hint_text
+        background_normal: ''
+        background_active: ''
+        background_color: 0, 0, 0, 0
+        foreground_color: 0.08, 0.10, 0.14, 1
+        cursor_color: 0.12, 0.55, 0.85, 1
+        hint_text_color: 0.52, 0.56, 0.62, 1
+        font_size: '12sp'
+        multiline: False
+        padding: [dp(12), (self.height - self.line_height) / 2, dp(12), (self.height - self.line_height) / 2]
+
+<Card@BoxLayout>:
+    orientation: 'vertical'
+    padding: dp(18)
+    spacing: dp(10)
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(16)]
+
+<ClickableCard@ButtonBehavior+BoxLayout>:
+    orientation: 'vertical'
+    padding: dp(14)
+    spacing: dp(6)
+    bg_color: 1, 1, 1, 1
+    bg_down: 0.92, 0.96, 1, 1
+    canvas.before:
+        Color:
+            rgba: self.bg_down if self.state == 'down' else self.bg_color
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(16)]
+
+# --- KOMPONEN BANNER PROMO KEREN ---
+<PromoBannerCard>:
+    orientation: 'vertical'
+    padding: dp(16)
+    spacing: dp(5)
+
+    canvas.before:
+        Color:
+            rgba: self.bg_color
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(20)]
+        # Aksen lingkaran dekoratif di dalam batas kartu
+        Color:
+            rgba: self.accent_color[0], self.accent_color[1], self.accent_color[2], 0.42
+        Ellipse:
+            pos: self.right - dp(105), self.top - dp(100)
+            size: dp(90), dp(90)
+        Color:
+            rgba: 1, 1, 1, 0.14
+        Ellipse:
+            pos: self.right - dp(58), self.y + dp(14)
+            size: dp(46), dp(46)
+
+    # Baris badge
+    BoxLayout:
+        size_hint_y: None
+        height: dp(24)
+        spacing: dp(8)
+
+        Label:
+            text: '[b]' + root.badge_text + '[/b]'
+            markup: True
+            font_size: '10sp'
+            color: root.chip_text_color
+            size_hint_x: None
+            width: dp(92)
+            canvas.before:
+                Color:
+                    rgba: root.chip_color
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(10)]
+
+        Label:
+            text: '[b]' + root.diskon_tag + '[/b]'
+            markup: True
+            font_size: '10sp'
+            color: 1, 1, 1, 1
+            size_hint_x: None
+            width: dp(72)
+            canvas.before:
+                Color:
+                    rgba: 0, 0, 0, 0.22
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(10)]
+
+        Widget:
+
+    Label:
+        text: '[b]' + root.judul_text + '[/b]'
+        markup: True
+        font_size: '18sp'
+        color: 1, 1, 1, 1
+        size_hint_y: None
+        height: dp(28)
+        text_size: self.size
+        halign: 'left'
+        valign: 'middle'
+        shorten: True
+        shorten_from: 'right'
+
+    Label:
+        text: root.subjudul_text
+        font_size: '12sp'
+        color: 1, 1, 1, 0.92
+        size_hint_y: None
+        height: dp(34)
+        text_size: self.size
+        halign: 'left'
+        valign: 'top'
+
+    BoxLayout:
+        size_hint_y: None
+        height: dp(24)
+        spacing: dp(8)
+
+        Label:
+            text: ('[s]' + root.harga_normal_text + '[/s]') if root.harga_normal_text else ''
+            markup: True
+            font_size: '12sp'
+            color: 1, 1, 1, 0.72
+            size_hint_x: None
+            width: dp(74) if root.harga_normal_text else 0
+            text_size: self.size
+            halign: 'left'
+            valign: 'middle'
+
+        Label:
+            text: '[b]' + root.harga_promo_text + '[/b]'
+            markup: True
+            font_size: '16sp'
+            color: 1, 0.96, 0.68, 1
+            text_size: self.size
+            halign: 'left'
+            valign: 'middle'
+
+        Label:
+            text: root.masa_berlaku_text
+            font_size: '10sp'
+            color: 1, 1, 1, 0.85
+            size_hint_x: None
+            width: dp(88)
+            text_size: self.size
+            halign: 'right'
+            valign: 'middle'
+
+    BoxLayout:
+        size_hint_y: None
+        height: dp(32)
+        spacing: dp(10)
+
+        Label:
+            text: '[b]KODE: ' + root.kode_text + '[/b]'
+            markup: True
+            font_size: '11sp'
+            color: 1, 1, 1, 1
+            size_hint_x: 0.55
+            canvas.before:
+                Color:
+                    rgba: 1, 1, 1, 0.20
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(8)]
+
+        Button:
+            text: 'AMBIL PROMO ›'
+            font_size: '11sp'
+            bold: True
+            color: root.chip_text_color
+            size_hint_x: 0.45
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release: root.ambil_promo()
+            canvas.before:
+                Color:
+                    rgba: (1, 1, 1, 0.85) if self.state == 'down' else (1, 1, 1, 1)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(10)]
+
+# --- KOMPONEN VOUCHER HORIZONTAL ---
+<VoucherCard>:
+    orientation: 'horizontal'
+    size_hint: None, None
+    size: dp(224), dp(94)
+
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(14)]
+
+    BoxLayout:
+        orientation: 'vertical'
+        size_hint_x: None
+        width: dp(68)
+        padding: dp(6)
+        canvas.before:
+            Color:
+                rgba: root.stub_color
+            RoundedRectangle:
+                pos: self.pos
+                size: self.size
+                radius: [dp(14), 0, 0, dp(14)]
+
+        Label:
+            text: '[b]' + root.diskon_text + '[/b]'
+            markup: True
+            font_size: '13sp'
+            color: 1, 1, 1, 1
+            halign: 'center'
+            valign: 'middle'
+
+    BoxLayout:
+        orientation: 'vertical'
+        padding: [dp(10), dp(8), dp(10), dp(8)]
+        spacing: dp(4)
+
+        Label:
+            text: '[b]' + root.judul_text + '[/b]'
+            markup: True
+            font_size: '12sp'
+            color: 0.14, 0.18, 0.25, 1
+            size_hint_y: None
+            height: dp(20)
+            text_size: self.size
+            halign: 'left'
+            valign: 'middle'
+            shorten: True
+            shorten_from: 'right'
+
+        Label:
+            text: 'Kode: ' + root.kode_text
+            font_size: '11sp'
+            color: 0.45, 0.50, 0.58, 1
+            size_hint_y: None
+            height: dp(16)
+            text_size: self.size
+            halign: 'left'
+            valign: 'middle'
+
+        Button:
+            text: 'Pakai Voucher'
+            font_size: '11sp'
+            bold: True
+            size_hint_y: None
+            height: dp(28)
+            color: 1, 1, 1, 1
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release: root.pakai_voucher()
+            canvas.before:
+                Color:
+                    rgba: root.stub_color
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(8)]
+
+
+# ==========================================
+# 1. HALAMAN LOGIN (USER & ADMIN)
+# ==========================================
+<LoginScreen>:
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+            source: 'login.jpg'
+
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(30)
+        spacing: dp(12)
+
+        Widget:
+            size_hint_y: 0.12
+
+        Label:
+            text: 'SERVICE LAPTOP'
+            font_size: '28sp'
+            bold: True
+            color: 0.12, 0.22, 0.36, 1
+            halign: 'center'
+            size_hint_y: None
+            height: dp(42)
+
+        # Toggle Role User / Admin
+        BoxLayout:
+            size_hint_y: None
+            height: dp(44)
+            padding: dp(4)
+            spacing: dp(4)
+            canvas.before:
+                Color:
+                    rgba: 0.12, 0.18, 0.28, 0.78
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(12)]
+
+            Button:
+                text: 'USER'
+                font_size: '12sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (1, 1, 1, 1) if root.login_role == 'user' else (0.8, 0.85, 0.9, 1)
+                on_release: root.pilih_role('user')
+                canvas.before:
+                    Color:
+                        rgba: (0.15, 0.55, 0.85, 1) if root.login_role == 'user' else (0, 0, 0, 0)
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(9)]
+
+            Button:
+                text: 'ADMIN'
+                font_size: '12sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (1, 1, 1, 1) if root.login_role == 'admin' else (0.8, 0.85, 0.9, 1)
+                on_release: root.pilih_role('admin')
+                canvas.before:
+                    Color:
+                        rgba: (0.92, 0.54, 0.08, 1) if root.login_role == 'admin' else (0, 0, 0, 0)
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(9)]
+
+        Label:
+            id: role_hint
+            text: 'Silakan masuk ke akun pelanggan Anda'
+            font_size: '12sp'
+            bold: True
+            color: 0.12, 0.16, 0.24, 1
+            size_hint_y: None
+            height: dp(22)
+            halign: 'center'
+
+        ModernInput:
+            id: username_input
+            hint_text: 'Username Admin' if root.login_role == 'admin' else 'Username'
+
+        ModernInput:
+            id: password_input
+            hint_text: 'Password Admin' if root.login_role == 'admin' else 'Password'
+            password: True
+
+        Button:
+            text: 'MASUK PANEL ADMIN' if root.login_role == 'admin' else 'MASUK SEKARANG'
+            font_size: '14sp'
+            bold: True
+            size_hint_y: None
+            height: dp(50)
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release: root.cek_login()
+            canvas.before:
+                Color:
+                    rgba: ((0.76, 0.42, 0.05, 1) if self.state == 'down' else (0.92, 0.54, 0.08, 1)) if root.login_role == 'admin' else ((0.1, 0.7, 0.5, 1) if self.state == 'down' else (0.15, 0.55, 0.85, 1))
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(12)]
+
+        Button:
+            text: 'Belum punya akun? Daftar di sini'
+            font_size: '12sp'
+            bold: True
+            color: 1, 1, 1, 1
+            size_hint_y: None
+            height: dp(36)
+            opacity: 0 if root.login_role == 'admin' else 1
+            disabled: root.login_role == 'admin'
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release:
+                root.manager.transition.direction = 'left'
+                root.manager.current = 'register'
+            canvas.before:
+                Color:
+                    rgba: (0.08, 0.12, 0.20, 0.75) if root.login_role == 'user' else (0, 0, 0, 0)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(10)]
+
+        Label:
+            id: pesan_status
+            text: ''
+            font_size: '12sp'
+            bold: True
+            color: 0.90, 0.20, 0.26, 1
+            size_hint_y: None
+            height: dp(30)
+            halign: 'center'
+            text_size: self.size
+
+        Widget:
+            size_hint_y: 1
+
+
+# ==========================================
+# 2. HALAMAN DAFTAR AKUN (REGISTER)
+# ==========================================
+<RegisterScreen>:
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+            source: 'login.jpg'
+
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(34)
+        spacing: dp(14)
+
+        Widget:
+            size_hint_y: 0.15
+
+        Label:
+            text: 'DAFTAR AKUN BARU'
+            font_size: '26sp'
+            bold: True
+            color: 0.12, 0.45, 0.78, 1
+            halign: 'center'
+            size_hint_y: None
+            height: dp(50)
+
+        Label:
+            text: 'Buat akun baru untuk memesan & chat Admin'
+            font_size: '12sp'
+            color: 0.1, 0.12, 0.18, 1
+            size_hint_y: None
+            height: dp(24)
+            halign: 'center'
+
+        ModernInput:
+            id: reg_username
+            hint_text: 'Buat Username Baru'
+
+        ModernInput:
+            id: reg_password
+            hint_text: 'Buat Password Baru'
+            password: True
+
+        Button:
+            text: 'DAFTAR SEKARANG'
+            font_size: '14sp'
+            bold: True
+            size_hint_y: None
+            height: dp(50)
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release: root.proses_daftar()
+            canvas.before:
+                Color:
+                    rgba: (0.05, 0.5, 0.3, 1) if self.state == 'down' else (0.1, 0.7, 0.4, 1)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(12)]
+
+        Button:
+            text: '‹ Kembali ke Menu Login'
+            font_size: '13sp'
+            bold: True
+            color: 0.1, 0.14, 0.22, 1
+            size_hint_y: None
+            height: dp(36)
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release:
+                root.manager.transition.direction = 'right'
+                root.manager.current = 'login'
+
+        Label:
+            id: reg_status
+            text: ''
+            font_size: '12sp'
+            bold: True
+            color: 0.9, 0.2, 0.3, 1
+            size_hint_y: None
+            height: dp(28)
+            halign: 'center'
+
+        Widget:
+            size_hint_y: 1
+
+
+# ==========================================
+# 3. DASHBOARD USER (5 TAB BOTTOM NAV)
+# ==========================================
+<DashboardScreen>:
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+            source: 'dashboard.jpg'
+
+    BoxLayout:
+        orientation: 'vertical'
+
+        BoxLayout:
+            id: content_area
+            orientation: 'vertical'
+            size_hint_y: 1
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(62)
+            padding: [dp(6), dp(6), dp(6), dp(8)]
+            spacing: dp(4)
+            canvas.before:
+                Color:
+                    rgba: 0.10, 0.15, 0.26, 0.96
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(20), dp(20), 0, 0]
+
+            Button:
+                id: nav_beranda
+                text: 'Beranda'
+                font_size: '11sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (0.28, 0.72, 1, 1) if root.tab_aktif == 'beranda' else (0.72, 0.78, 0.86, 1)
+                on_release: root.ganti_tab('beranda')
+
+            Button:
+                id: nav_layanan
+                text: 'Layanan'
+                font_size: '11sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (1, 0.68, 0.26, 1) if root.tab_aktif == 'layanan' else (0.72, 0.78, 0.86, 1)
+                on_release: root.ganti_tab('layanan')
+
+            Button:
+                id: nav_status
+                text: 'Status'
+                font_size: '11sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (0.24, 0.84, 0.56, 1) if root.tab_aktif == 'status' else (0.72, 0.78, 0.86, 1)
+                on_release: root.ganti_tab('status')
+
+            Button:
+                id: nav_chat
+                text: 'Chat'
+                font_size: '11sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (0.98, 0.45, 0.60, 1) if root.tab_aktif == 'chat' else (0.72, 0.78, 0.86, 1)
+                on_release: root.ganti_tab('chat')
+
+            Button:
+                id: nav_profile
+                text: 'Profil'
+                font_size: '11sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (0.76, 0.52, 0.98, 1) if root.tab_aktif == 'profile' else (0.72, 0.78, 0.86, 1)
+                on_release: root.ganti_tab('profile')
+
+
+# ==========================================
+# 4. TAB BERANDA (PROMO CAROUSEL & VOUCHER)
+# ==========================================
+<BerandaContentWidget>:
+    orientation: 'vertical'
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+            source: 'beranda.webp'
+
+    ScrollView:
+        BoxLayout:
+            orientation: 'vertical'
+            padding: dp(16)
+            spacing: dp(14)
+            size_hint_y: None
+            height: self.minimum_height
+
+            # Baris sapaan user
+            BoxLayout:
+                size_hint_y: None
+                height: dp(42)
+                spacing: dp(8)
+
+                BoxLayout:
+                    orientation: 'vertical'
+                    Label:
+                        id: greeting_label
+                        text: 'Halo, Pelanggan!'
+                        font_size: '18sp'
+                        bold: True
+                        color: 1, 1, 1, 1
+                        text_size: self.size
+                        halign: 'left'
+                        valign: 'bottom'
+                    Label:
+                        text: 'Nikmati promo spesial & pantau servis Anda'
+                        font_size: '11sp'
+                        color: 0.90, 0.94, 1, 1
+                        text_size: self.size
+                        halign: 'left'
+                        valign: 'top'
+
+                Button:
+                    text: 'Chat'
+                    font_size: '11sp'
+                    bold: True
+                    size_hint: None, None
+                    size: dp(62), dp(32)
+                    pos_hint: {'center_y': 0.5}
+                    color: 1, 1, 1, 1
+                    background_normal: ''
+                    background_color: 0, 0, 0, 0
+                    on_release: app.buka_chat_user()
+                    canvas.before:
+                        Color:
+                            rgba: 0.12, 0.54, 0.88, 1
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+
+            # Header Promo + Navigasi panah
+            BoxLayout:
+                size_hint_y: None
+                height: dp(28)
+                spacing: dp(6)
+
+                Label:
+                    text: 'PROMO SPESIAL PILIHAN'
+                    color: 1, 1, 1, 1
+                    bold: True
+                    font_size: '14sp'
+                    text_size: self.size
+                    halign: 'left'
+                    valign: 'middle'
+
+                Button:
+                    text: '‹'
+                    font_size: '18sp'
+                    bold: True
+                    size_hint_x: None
+                    width: dp(30)
+                    background_normal: ''
+                    background_color: 0, 0, 0, 0
+                    color: 1, 1, 1, 1
+                    on_release: root.geser_promo(-1)
+                    canvas.before:
+                        Color:
+                            rgba: 0, 0, 0, 0.32
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(8)]
+
+                Button:
+                    text: '›'
+                    font_size: '18sp'
+                    bold: True
+                    size_hint_x: None
+                    width: dp(30)
+                    background_normal: ''
+                    background_color: 0, 0, 0, 0
+                    color: 1, 1, 1, 1
+                    on_release: root.geser_promo(1)
+                    canvas.before:
+                        Color:
+                            rgba: 0, 0, 0, 0.32
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(8)]
+
+            # Auto-sliding Promo Carousel
+            Carousel:
+                id: carousel_promo
+                direction: 'right'
+                loop: True
+                size_hint_y: None
+                height: dp(200)
+                on_index: root.update_dots(self.index)
+
+            # Indikator titik slide
+            AnchorLayout:
+                size_hint_y: None
+                height: dp(14)
+                BoxLayout:
+                    id: dots_container
+                    orientation: 'horizontal'
+                    size_hint: None, None
+                    height: dp(8)
+                    width: self.minimum_width
+                    spacing: dp(6)
+
+            # Deretan Voucher horizontal
+            Label:
+                text: 'KLAIM VOUCHER DISKON'
+                color: 1, 1, 1, 1
+                bold: True
+                font_size: '13sp'
+                size_hint_y: None
+                height: dp(24)
+                text_size: self.size
+                valign: 'middle'
+
+            ScrollView:
+                size_hint_y: None
+                height: dp(100)
+                do_scroll_x: True
+                do_scroll_y: False
+
+                BoxLayout:
+                    id: voucher_container
+                    orientation: 'horizontal'
+                    size_hint_x: None
+                    width: self.minimum_width
+                    spacing: dp(12)
+
+            # Layanan unggulan
+            Label:
+                text: 'LAYANAN UNGGULAN'
+                color: 1, 1, 1, 1
+                bold: True
+                font_size: '13sp'
+                size_hint_y: None
+                height: dp(24)
+                text_size: self.size
+                valign: 'middle'
+
+            ClickableCard:
+                size_hint_y: None
+                height: dp(84)
+                orientation: 'horizontal'
+                padding: dp(12)
+                spacing: dp(12)
+                on_release: app.tampilkan_popup('Service Laptop Premium', 'Pembersihan menyeluruh, ganti thermal paste, dan optimalisasi sistem.', harga='Rp 150.000')
+                Label:
+                    text: '[b]PRO[/b]'
+                    markup: True
+                    font_size: '12sp'
+                    color: 1, 1, 1, 1
+                    size_hint: None, None
+                    size: dp(46), dp(46)
+                    pos_hint: {'center_y': 0.5}
+                    canvas.before:
+                        Color:
+                            rgba: 0.14, 0.52, 0.86, 1
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+                Label:
+                    text: '[b]Service Laptop Premium[/b]\n[color=#555555]Pembersihan total & ganti pasta termal[/color]\n[b][color=#0E8A55]Rp 150.000[/color][/b]'
+                    markup: True
+                    font_size: '12sp'
+                    color: 0.15, 0.18, 0.25, 1
+                    text_size: self.size
+                    valign: 'middle'
+
+            ClickableCard:
+                size_hint_y: None
+                height: dp(84)
+                orientation: 'horizontal'
+                padding: dp(12)
+                spacing: dp(12)
+                on_release: app.tampilkan_popup('Maintenance Jaringan', 'Pengecekan dan perbaikan koneksi jaringan, instalasi router.', harga='Rp 100.000')
+                Label:
+                    text: '[b]NET[/b]'
+                    markup: True
+                    font_size: '12sp'
+                    color: 1, 1, 1, 1
+                    size_hint: None, None
+                    size: dp(46), dp(46)
+                    pos_hint: {'center_y': 0.5}
+                    canvas.before:
+                        Color:
+                            rgba: 0.90, 0.50, 0.10, 1
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+                Label:
+                    text: '[b]Maintenance Jaringan[/b]\n[color=#555555]Perbaikan koneksi internet & setup router[/color]\n[b][color=#0E8A55]Rp 100.000[/color][/b]'
+                    markup: True
+                    font_size: '12sp'
+                    color: 0.15, 0.18, 0.25, 1
+                    text_size: self.size
+                    valign: 'middle'
+
+
+# ==========================================
+# 5. TAB LAYANAN
+# ==========================================
+<LayananContentWidget>:
+    orientation: 'vertical'
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+            source: 'layanan.jpg'
+
+    ScrollView:
+        BoxLayout:
+            orientation: 'vertical'
+            padding: dp(18)
+            spacing: dp(12)
+            size_hint_y: None
+            height: self.minimum_height
+
+            Label:
+                text: 'DAFTAR LAYANAN SERVIS'
+                font_size: '16sp'
+                bold: True
+                color: 1, 1, 1, 1
+                size_hint_y: None
+                height: dp(32)
+                text_size: self.size
+                valign: 'middle'
+
+            ClickableCard:
+                size_hint_y: None
+                height: dp(84)
+                orientation: 'horizontal'
+                spacing: dp(12)
+                on_release: app.tampilkan_popup('Instal Ulang OS', 'Termasuk Windows/Linux, Office, driver lengkap, dan aplikasi standar.', harga='Rp 50.000')
+                Label:
+                    text: '[b]OS[/b]'
+                    markup: True
+                    color: 1, 1, 1, 1
+                    size_hint: None, None
+                    size: dp(44), dp(44)
+                    pos_hint: {'center_y': 0.5}
+                    canvas.before:
+                        Color:
+                            rgba: 0.14, 0.52, 0.86, 1
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+                Label:
+                    text: '[b]Instal Ulang OS & Aplikasi[/b]\n[color=#D35400]Estimasi: Rp 50.000[/color]'
+                    markup: True
+                    color: 0.20, 0.22, 0.28, 1
+                    font_size: '13sp'
+                    text_size: self.size
+                    valign: 'middle'
+
+            ClickableCard:
+                size_hint_y: None
+                height: dp(84)
+                orientation: 'horizontal'
+                spacing: dp(12)
+                on_release: app.tampilkan_popup('Recovery Data', 'Penyelamatan data dari Harddisk, SSD, atau Flashdisk.', harga='Rp 100.000')
+                Label:
+                    text: '[b]DAT[/b]'
+                    markup: True
+                    color: 1, 1, 1, 1
+                    size_hint: None, None
+                    size: dp(44), dp(44)
+                    pos_hint: {'center_y': 0.5}
+                    canvas.before:
+                        Color:
+                            rgba: 0.45, 0.22, 0.72, 1
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+                Label:
+                    text: '[b]Backup & Recovery Data[/b]\n[color=#D35400]Estimasi: Mulai Rp 100.000[/color]'
+                    markup: True
+                    color: 0.20, 0.22, 0.28, 1
+                    font_size: '13sp'
+                    text_size: self.size
+                    valign: 'middle'
+
+            ClickableCard:
+                size_hint_y: None
+                height: dp(84)
+                orientation: 'horizontal'
+                spacing: dp(12)
+                on_release: app.tampilkan_popup('Upgrade SSD & RAM', 'Pemasangan SSD/RAM baru lengkap dengan migrasi data & cek performa.', harga='Rp 250.000')
+                Label:
+                    text: '[b]SSD[/b]'
+                    markup: True
+                    color: 1, 1, 1, 1
+                    size_hint: None, None
+                    size: dp(44), dp(44)
+                    pos_hint: {'center_y': 0.5}
+                    canvas.before:
+                        Color:
+                            rgba: 0.08, 0.60, 0.38, 1
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+                Label:
+                    text: '[b]Upgrade SSD & RAM[/b]\n[color=#D35400]Estimasi: Mulai Rp 250.000[/color]'
+                    markup: True
+                    color: 0.20, 0.22, 0.28, 1
+                    font_size: '13sp'
+                    text_size: self.size
+                    valign: 'middle'
+
+            ClickableCard:
+                size_hint_y: None
+                height: dp(84)
+                orientation: 'horizontal'
+                spacing: dp(12)
+                on_release: app.tampilkan_popup('Cleaning & Thermal Paste', 'Bersih debu kipas, ganti pasta termal berkualitas agar suhu dingin.', harga='Rp 75.000')
+                Label:
+                    text: '[b]CLN[/b]'
+                    markup: True
+                    color: 1, 1, 1, 1
+                    size_hint: None, None
+                    size: dp(44), dp(44)
+                    pos_hint: {'center_y': 0.5}
+                    canvas.before:
+                        Color:
+                            rgba: 0.88, 0.32, 0.26, 1
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+                Label:
+                    text: '[b]Cleaning & Thermal Paste[/b]\n[color=#D35400]Estimasi: Rp 75.000[/color]'
+                    markup: True
+                    color: 0.20, 0.22, 0.28, 1
+                    font_size: '13sp'
+                    text_size: self.size
+                    valign: 'middle'
+
+
+# ==========================================
+# 6. TAB STATUS & PESANAN SAYA
+# ==========================================
+<StatusContentWidget>:
+    orientation: 'vertical'
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+            source: 'status.jpg'
+
+    ScrollView:
+        BoxLayout:
+            orientation: 'vertical'
+            padding: dp(16)
+            spacing: dp(14)
+            size_hint_y: None
+            height: self.minimum_height
+
+            Card:
+                size_hint_y: None
+                height: dp(235)
+                Label:
+                    text: 'Lacak Nomor Service / Pesanan'
+                    color: 0.1, 0.5, 0.3, 1
+                    bold: True
+                    font_size: '15sp'
+                    size_hint_y: None
+                    height: dp(28)
+
+                ModernInput:
+                    id: input_resi
+                    hint_text: 'No. Pesanan / Resi (Cth: ORD-001 / ASUS)'
+
+                Button:
+                    text: 'CEK SEKARANG'
+                    bold: True
+                    font_size: '13sp'
+                    size_hint_y: None
+                    height: dp(46)
+                    background_normal: ''
+                    background_color: 0, 0, 0, 0
+                    on_release: root.cek_status_service()
+                    canvas.before:
+                        Color:
+                            rgba: (0.05, 0.5, 0.3, 1) if self.state == 'down' else (0.1, 0.7, 0.4, 1)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+
+                Label:
+                    id: hasil_status
+                    text: 'Hasil status pengerjaan akan tampil di sini'
+                    font_size: '12sp'
+                    color: 0.38, 0.42, 0.48, 1
+                    halign: 'center'
+                    valign: 'middle'
+                    text_size: self.size
+
+            Label:
+                text: 'RIWAYAT PESANAN SAYA'
+                color: 1, 1, 1, 1
+                bold: True
+                font_size: '14sp'
+                size_hint_y: None
+                height: dp(24)
+                text_size: self.size
+                valign: 'middle'
+
+            BoxLayout:
+                id: orders_container
+                orientation: 'vertical'
+                spacing: dp(10)
+                size_hint_y: None
+                height: self.minimum_height
+
+
+# ==========================================
+# 7. KOMPONEN CHAT (USER & ADMIN)
+# ==========================================
+<ChatContentWidget>:
+    orientation: 'vertical'
+    canvas.before:
+        Color:
+            rgba: 0.92, 0.94, 0.97, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
+    # Header Chat
+    BoxLayout:
+        size_hint_y: None
+        height: dp(62)
+        padding: [dp(10), dp(8), dp(12), dp(8)]
+        spacing: dp(10)
+        canvas.before:
+            Color:
+                rgba: 0.11, 0.22, 0.38, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        Button:
+            id: btn_back
+            text: '‹'
+            font_size: '26sp'
+            bold: True
+            size_hint_x: None
+            width: dp(36) if root.show_back else 0
+            opacity: 1 if root.show_back else 0
+            disabled: not root.show_back
+            color: 1, 1, 1, 1
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release: root.kembali()
+
+        Label:
+            id: header_avatar
+            text: root.avatar_char
+            font_size: '18sp'
+            bold: True
+            color: 1, 1, 1, 1
+            size_hint: None, None
+            size: dp(40), dp(40)
+            pos_hint: {'center_y': 0.5}
+            canvas.before:
+                Color:
+                    rgba: 0.16, 0.56, 0.88, 1
+                Ellipse:
+                    pos: self.pos
+                    size: self.size
+
+        BoxLayout:
+            orientation: 'vertical'
+            Label:
+                id: header_title
+                text: root.header_title
+                font_size: '15sp'
+                bold: True
+                color: 1, 1, 1, 1
+                text_size: self.size
+                halign: 'left'
+                valign: 'bottom'
+                shorten: True
+            Label:
+                id: header_subtitle
+                text: root.header_subtitle
+                font_size: '11sp'
+                color: 0.45, 0.92, 0.65, 1
+                text_size: self.size
+                halign: 'left'
+                valign: 'top'
+
+    # Daftar Pesan
+    ScrollView:
+        id: chat_scroll
+        do_scroll_x: False
+        BoxLayout:
+            id: messages_box
+            orientation: 'vertical'
+            size_hint_y: None
+            height: self.minimum_height
+            padding: [dp(8), dp(10)]
+            spacing: dp(6)
+
+    # Quick Reply Bar
+    ScrollView:
+        size_hint_y: None
+        height: dp(40)
+        do_scroll_x: True
+        do_scroll_y: False
+        canvas.before:
+            Color:
+                rgba: 0.97, 0.98, 1, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+        BoxLayout:
+            id: quick_reply_box
+            orientation: 'horizontal'
+            size_hint_x: None
+            width: self.minimum_width
+            padding: [dp(10), dp(6)]
+            spacing: dp(8)
+
+    # Input Bar Bawah
+    BoxLayout:
+        size_hint_y: None
+        height: dp(58)
+        padding: [dp(10), dp(8)]
+        spacing: dp(8)
+        canvas.before:
+            Color:
+                rgba: 1, 1, 1, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        BoxLayout:
+            canvas.before:
+                Color:
+                    rgba: 0.93, 0.95, 0.98, 1
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(20)]
+            TextInput:
+                id: chat_input
+                hint_text: 'Ketik pesan...'
+                multiline: False
+                background_normal: ''
+                background_active: ''
+                background_color: 0, 0, 0, 0
+                foreground_color: 0.08, 0.10, 0.14, 1
+                hint_text_color: 0.52, 0.56, 0.62, 1
+                font_size: '13sp'
+                padding: [dp(14), (self.height - self.line_height) / 2, dp(14), (self.height - self.line_height) / 2]
+                on_text_validate: root.kirim_pesan()
+
+        Button:
+            text: 'Kirim'
+            font_size: '12sp'
+            bold: True
+            size_hint_x: None
+            width: dp(68)
+            color: 1, 1, 1, 1
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release: root.kirim_pesan()
+            canvas.before:
+                Color:
+                    rgba: (0.08, 0.42, 0.72, 1) if self.state == 'down' else (0.14, 0.54, 0.86, 1)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(20)]
+
+
+# ==========================================
+# 8. TAB PROFILE USER
+# ==========================================
+<ProfileContentWidget>:
+    orientation: 'vertical'
+    canvas.before:
+        Color:
+            rgba: 1, 1, 1, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+            source: 'profile.jpg'
+
+    BoxLayout:
+        orientation: 'vertical'
+        padding: dp(20)
+        spacing: dp(14)
+
+        BoxLayout:
+            orientation: 'vertical'
+            size_hint_y: None
+            height: dp(265)
+            padding: dp(18)
+            spacing: dp(6)
+            canvas.before:
+                Color:
+                    rgba: 0.46, 0.20, 0.72, 1
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(22)]
+
+            Label:
+                id: prof_initial
+                text: 'S'
+                font_size: '36sp'
+                bold: True
+                color: 0.46, 0.20, 0.72, 1
+                size_hint: None, None
+                size: dp(64), dp(64)
+                pos_hint: {'center_x': 0.5}
+                canvas.before:
+                    Color:
+                        rgba: 1, 1, 1, 1
+                    Ellipse:
+                        pos: self.pos
+                        size: self.size
+
+            Label:
+                id: prof_name
+                text: 'Sandi Tri Pratama'
+                font_size: '20sp'
+                bold: True
+                color: 1, 1, 1, 1
+                size_hint_y: None
+                height: dp(30)
+
+            Label:
+                id: prof_sub1
+                text: 'NIM: 244855089'
+                font_size: '13sp'
+                bold: True
+                color: 0.90, 0.82, 1, 1
+                size_hint_y: None
+                height: dp(22)
+
+            Label:
+                id: prof_sub2
+                text: 'Teknik Informatika\nSTMIK Syaikh Zainuddin NW Anjani'
+                font_size: '12sp'
+                halign: 'center'
+                color: 0.95, 0.92, 1, 1
+
+            Label:
+                id: prof_order_count
+                text: 'Total Pesanan Anda: 0'
+                font_size: '12sp'
+                bold: True
+                color: 1, 1, 1, 1
+                size_hint_y: None
+                height: dp(28)
+                canvas.before:
+                    Color:
+                        rgba: 1, 1, 1, 0.18
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(10)]
+
+        Button:
+            text: 'CHAT DENGAN ADMIN'
+            bold: True
+            font_size: '13sp'
+            size_hint_y: None
+            height: dp(46)
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release: root.buka_chat()
+            canvas.before:
+                Color:
+                    rgba: (0.06, 0.52, 0.34, 1) if self.state == 'down' else (0.10, 0.68, 0.42, 1)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(12)]
+
+        Button:
+            text: 'TERMS OF SERVICE & BANTUAN'
+            bold: True
+            font_size: '13sp'
+            size_hint_y: None
+            height: dp(46)
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release:
+                app.root.transition.direction = 'left'
+                app.root.current = 'tos'
+            canvas.before:
+                Color:
+                    rgba: (0.1, 0.4, 0.7, 1) if self.state == 'down' else (0.15, 0.55, 0.85, 1)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(12)]
+
+        Widget:
+            size_hint_y: 1
+
+        Button:
+            text: 'KELUAR APLIKASI'
+            bold: True
+            font_size: '13sp'
+            size_hint_y: None
+            height: dp(48)
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            on_release: root.logout()
+            canvas.before:
+                Color:
+                    rgba: (0.7, 0.1, 0.2, 1) if self.state == 'down' else (0.9, 0.2, 0.3, 1)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(12)]
+
+
+# ==========================================
+# 9. PANEL ADMIN (DASHBOARD & SUB-WIDGET)
+# ==========================================
+<AdminDashboardScreen>:
+    canvas.before:
+        Color:
+            rgba: 0.92, 0.94, 0.97, 1
+        Rectangle:
+            pos: self.pos
+            size: self.size
+
+    BoxLayout:
+        orientation: 'vertical'
+
+        # Header Admin
+        BoxLayout:
+            size_hint_y: None
+            height: dp(58)
+            padding: [dp(16), dp(10)]
+            spacing: dp(8)
+            canvas.before:
+                Color:
+                    rgba: 0.09, 0.14, 0.24, 1
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+
+            Label:
+                text: '[b]PANEL ADMIN[/b]'
+                markup: True
+                font_size: '17sp'
+                color: 1, 1, 1, 1
+                text_size: self.size
+                halign: 'left'
+                valign: 'middle'
+
+            Label:
+                id: admin_badge_header
+                text: '0 Baru'
+                font_size: '11sp'
+                bold: True
+                color: 1, 1, 1, 1
+                size_hint_x: None
+                width: dp(72)
+                canvas.before:
+                    Color:
+                        rgba: 0.92, 0.54, 0.08, 1
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(12)]
+
+            Button:
+                text: 'Segarkan'
+                font_size: '11sp'
+                bold: True
+                size_hint_x: None
+                width: dp(74)
+                color: 1, 1, 1, 1
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                on_release: root.refresh_sekarang()
+                canvas.before:
+                    Color:
+                        rgba: 0.18, 0.30, 0.48, 1
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(10)]
+
+        BoxLayout:
+            id: admin_content_area
+            orientation: 'vertical'
+            size_hint_y: 1
+
+        # Bottom Nav Admin
+        BoxLayout:
+            size_hint_y: None
+            height: dp(62)
+            padding: [dp(8), dp(6), dp(8), dp(8)]
+            spacing: dp(6)
+            canvas.before:
+                Color:
+                    rgba: 0.09, 0.14, 0.24, 1
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(20), dp(20), 0, 0]
+
+            Button:
+                id: admin_nav_orders
+                text: 'Pesanan'
+                font_size: '11sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (1, 0.68, 0.24, 1) if root.tab_aktif == 'orders' else (0.72, 0.78, 0.86, 1)
+                on_release: root.ganti_tab('orders')
+
+            Button:
+                id: admin_nav_chat
+                text: 'Chat'
+                font_size: '11sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (0.28, 0.76, 1, 1) if root.tab_aktif == 'chat' else (0.72, 0.78, 0.86, 1)
+                on_release: root.ganti_tab('chat')
+
+            Button:
+                id: admin_nav_promo
+                text: 'Promo'
+                font_size: '11sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (0.98, 0.44, 0.56, 1) if root.tab_aktif == 'promo' else (0.72, 0.78, 0.86, 1)
+                on_release: root.ganti_tab('promo')
+
+            Button:
+                id: admin_nav_profile
+                text: 'Profil'
+                font_size: '11sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (0.76, 0.52, 0.98, 1) if root.tab_aktif == 'profile' else (0.72, 0.78, 0.86, 1)
+                on_release: root.ganti_tab('profile')
+
+
+<AdminOrdersWidget>:
+    orientation: 'vertical'
+    padding: dp(14)
+    spacing: dp(10)
+
+    # Ringkasan Statistik Pesanan
+    GridLayout:
+        cols: 4
+        size_hint_y: None
+        height: dp(62)
+        spacing: dp(6)
+
+        BoxLayout:
+            orientation: 'vertical'
+            padding: dp(6)
+            canvas.before:
+                Color:
+                    rgba: 0.14, 0.24, 0.40, 1
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(12)]
+            Label:
+                id: stat_total
+                text: '0'
+                font_size: '18sp'
+                bold: True
+                color: 1, 1, 1, 1
+            Label:
+                text: 'Total'
+                font_size: '10sp'
+                color: 0.85, 0.90, 0.98, 1
+
+        BoxLayout:
+            orientation: 'vertical'
+            padding: dp(6)
+            canvas.before:
+                Color:
+                    rgba: 0.90, 0.54, 0.08, 1
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(12)]
+            Label:
+                id: stat_baru
+                text: '0'
+                font_size: '18sp'
+                bold: True
+                color: 1, 1, 1, 1
+            Label:
+                text: 'Baru'
+                font_size: '10sp'
+                color: 1, 0.95, 0.86, 1
+
+        BoxLayout:
+            orientation: 'vertical'
+            padding: dp(6)
+            canvas.before:
+                Color:
+                    rgba: 0.14, 0.50, 0.86, 1
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(12)]
+            Label:
+                id: stat_proses
+                text: '0'
+                font_size: '18sp'
+                bold: True
+                color: 1, 1, 1, 1
+            Label:
+                text: 'Proses'
+                font_size: '10sp'
+                color: 0.88, 0.95, 1, 1
+
+        BoxLayout:
+            orientation: 'vertical'
+            padding: dp(6)
+            canvas.before:
+                Color:
+                    rgba: 0.09, 0.64, 0.38, 1
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(12)]
+            Label:
+                id: stat_selesai
+                text: '0'
+                font_size: '18sp'
+                bold: True
+                color: 1, 1, 1, 1
+            Label:
+                text: 'Selesai'
+                font_size: '10sp'
+                color: 0.88, 1, 0.92, 1
+
+    # Filter Status
+    BoxLayout:
+        size_hint_y: None
+        height: dp(32)
+        spacing: dp(6)
+
+        Button:
+            text: 'Semua'
+            font_size: '11sp'
+            bold: True
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            color: (1, 1, 1, 1) if root.filter_aktif == 'Semua' else (0.28, 0.34, 0.42, 1)
+            on_release: root.pilih_filter('Semua')
+            canvas.before:
+                Color:
+                    rgba: (0.14, 0.24, 0.40, 1) if root.filter_aktif == 'Semua' else (1, 1, 1, 1)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(10)]
+
+        Button:
+            text: 'Menunggu'
+            font_size: '11sp'
+            bold: True
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            color: (1, 1, 1, 1) if root.filter_aktif == 'Menunggu' else (0.28, 0.34, 0.42, 1)
+            on_release: root.pilih_filter('Menunggu')
+            canvas.before:
+                Color:
+                    rgba: (0.90, 0.54, 0.08, 1) if root.filter_aktif == 'Menunggu' else (1, 1, 1, 1)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(10)]
+
+        Button:
+            text: 'Proses'
+            font_size: '11sp'
+            bold: True
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            color: (1, 1, 1, 1) if root.filter_aktif == 'Proses' else (0.28, 0.34, 0.42, 1)
+            on_release: root.pilih_filter('Proses')
+            canvas.before:
+                Color:
+                    rgba: (0.14, 0.50, 0.86, 1) if root.filter_aktif == 'Proses' else (1, 1, 1, 1)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(10)]
+
+        Button:
+            text: 'Selesai'
+            font_size: '11sp'
+            bold: True
+            background_normal: ''
+            background_color: 0, 0, 0, 0
+            color: (1, 1, 1, 1) if root.filter_aktif == 'Selesai' else (0.28, 0.34, 0.42, 1)
+            on_release: root.pilih_filter('Selesai')
+            canvas.before:
+                Color:
+                    rgba: (0.09, 0.64, 0.38, 1) if root.filter_aktif == 'Selesai' else (1, 1, 1, 1)
+                RoundedRectangle:
+                    pos: self.pos
+                    size: self.size
+                    radius: [dp(10)]
+
+    ScrollView:
+        BoxLayout:
+            id: admin_orders_box
+            orientation: 'vertical'
+            size_hint_y: None
+            height: self.minimum_height
+            spacing: dp(10)
+
+
+<AdminChatListWidget>:
+    orientation: 'vertical'
+    padding: dp(14)
+    spacing: dp(10)
+
+    Label:
+        text: 'PESAN PELANGGAN'
+        font_size: '14sp'
+        bold: True
+        color: 0.14, 0.20, 0.32, 1
+        size_hint_y: None
+        height: dp(26)
+        text_size: self.size
+        halign: 'left'
+        valign: 'middle'
+
+    ScrollView:
+        BoxLayout:
+            id: admin_chat_list_box
+            orientation: 'vertical'
+            size_hint_y: None
+            height: self.minimum_height
+            spacing: dp(10)
+
+
+<AdminPromoWidget>:
+    orientation: 'vertical'
+
+    ScrollView:
+        BoxLayout:
+            orientation: 'vertical'
+            padding: dp(14)
+            spacing: dp(12)
+            size_hint_y: None
+            height: self.minimum_height
+
+            Card:
+                size_hint_y: None
+                height: dp(382)
+                padding: dp(14)
+                spacing: dp(8)
+
+                Label:
+                    text: 'TAMBAH PROMO BARU'
+                    font_size: '14sp'
+                    bold: True
+                    color: 0.12, 0.22, 0.38, 1
+                    size_hint_y: None
+                    height: dp(24)
+                    text_size: self.size
+                    halign: 'left'
+
+                CompactInput:
+                    id: promo_judul
+                    hint_text: 'Judul Promo (cth: Diskon Servis Kilat)'
+
+                CompactInput:
+                    id: promo_subjudul
+                    hint_text: 'Deskripsi singkat promo...'
+
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(40)
+                    spacing: dp(8)
+                    CompactInput:
+                        id: promo_harga_normal
+                        hint_text: 'Harga Normal (Rp ...)'
+                    CompactInput:
+                        id: promo_harga_promo
+                        hint_text: 'Harga Promo (Rp ...)'
+
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(40)
+                    spacing: dp(8)
+                    CompactInput:
+                        id: promo_kode
+                        hint_text: 'Kode (cth: HEMAT30)'
+                    CompactInput:
+                        id: promo_diskon
+                        hint_text: 'Label (cth: 30% OFF)'
+
+                CompactInput:
+                    id: promo_badge
+                    hint_text: 'Badge Atas (cth: FLASH DEAL)'
+
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(30)
+                    spacing: dp(6)
+
+                    Button:
+                        text: 'Merah'
+                        font_size: '11sp'
+                        bold: True
+                        background_normal: ''
+                        background_color: 0, 0, 0, 0
+                        color: 1, 1, 1, 1
+                        on_release: root.pilih_tema('sunset')
+                        canvas.before:
+                            Color:
+                                rgba: (0.86, 0.22, 0.27, 1) if root.tema_aktif == 'sunset' else (0.86, 0.22, 0.27, 0.45)
+                            RoundedRectangle:
+                                pos: self.pos
+                                size: self.size
+                                radius: [dp(8)]
+
+                    Button:
+                        text: 'Biru'
+                        font_size: '11sp'
+                        bold: True
+                        background_normal: ''
+                        background_color: 0, 0, 0, 0
+                        color: 1, 1, 1, 1
+                        on_release: root.pilih_tema('ocean')
+                        canvas.before:
+                            Color:
+                                rgba: (0.08, 0.34, 0.68, 1) if root.tema_aktif == 'ocean' else (0.08, 0.34, 0.68, 0.45)
+                            RoundedRectangle:
+                                pos: self.pos
+                                size: self.size
+                                radius: [dp(8)]
+
+                    Button:
+                        text: 'Hijau'
+                        font_size: '11sp'
+                        bold: True
+                        background_normal: ''
+                        background_color: 0, 0, 0, 0
+                        color: 1, 1, 1, 1
+                        on_release: root.pilih_tema('emerald')
+                        canvas.before:
+                            Color:
+                                rgba: (0.06, 0.48, 0.34, 1) if root.tema_aktif == 'emerald' else (0.06, 0.48, 0.34, 0.45)
+                            RoundedRectangle:
+                                pos: self.pos
+                                size: self.size
+                                radius: [dp(8)]
+
+                    Button:
+                        text: 'Ungu'
+                        font_size: '11sp'
+                        bold: True
+                        background_normal: ''
+                        background_color: 0, 0, 0, 0
+                        color: 1, 1, 1, 1
+                        on_release: root.pilih_tema('royal')
+                        canvas.before:
+                            Color:
+                                rgba: (0.36, 0.16, 0.68, 1) if root.tema_aktif == 'royal' else (0.36, 0.16, 0.68, 0.45)
+                            RoundedRectangle:
+                                pos: self.pos
+                                size: self.size
+                                radius: [dp(8)]
+
+                Button:
+                    text: 'PUBLIKASIKAN PROMO'
+                    font_size: '12sp'
+                    bold: True
+                    size_hint_y: None
+                    height: dp(40)
+                    color: 1, 1, 1, 1
+                    background_normal: ''
+                    background_color: 0, 0, 0, 0
+                    on_release: root.tambah_promo()
+                    canvas.before:
+                        Color:
+                            rgba: (0.06, 0.50, 0.34, 1) if self.state == 'down' else (0.09, 0.66, 0.42, 1)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(10)]
+
+                Label:
+                    id: promo_status_msg
+                    text: 'Promo langsung tampil di Beranda User.'
+                    font_size: '11sp'
+                    color: 0.42, 0.46, 0.54, 1
+                    size_hint_y: None
+                    height: dp(18)
+
+            Label:
+                text: 'PROMO AKTIF SAAT INI'
+                font_size: '13sp'
+                bold: True
+                color: 0.14, 0.20, 0.32, 1
+                size_hint_y: None
+                height: dp(24)
+                text_size: self.size
+                halign: 'left'
+
+            BoxLayout:
+                id: active_promo_list
+                orientation: 'vertical'
+                size_hint_y: None
+                height: self.minimum_height
+                spacing: dp(8)
+
+
+<AdminProfileWidget>:
+    orientation: 'vertical'
+    padding: dp(18)
+    spacing: dp(14)
+
+    BoxLayout:
+        orientation: 'vertical'
+        size_hint_y: None
+        height: dp(250)
+        padding: dp(18)
+        spacing: dp(8)
+        canvas.before:
+            Color:
+                rgba: 0.09, 0.18, 0.32, 1
+            RoundedRectangle:
+                pos: self.pos
+                size: self.size
+                radius: [dp(20)]
+
+        Label:
+            text: 'A'
+            font_size: '34sp'
+            bold: True
+            color: 0.09, 0.18, 0.32, 1
+            size_hint: None, None
+            size: dp(62), dp(62)
+            pos_hint: {'center_x': 0.5}
+            canvas.before:
+                Color:
+                    rgba: 0.96, 0.72, 0.22, 1
+                Ellipse:
+                    pos: self.pos
+                    size: self.size
+
+        Label:
+            text: 'Administrator'
+            font_size: '20sp'
+            bold: True
+            color: 1, 1, 1, 1
+            size_hint_y: None
+            height: dp(28)
+
+        GridLayout:
+            cols: 2
+            spacing: dp(8)
+            size_hint_y: None
+            height: dp(78)
+
+            Label:
+                id: adm_stat_users
+                text: '0 Pelanggan'
+                font_size: '12sp'
+                bold: True
+                color: 1, 1, 1, 1
+                canvas.before:
+                    Color:
+                        rgba: 1, 1, 1, 0.14
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(10)]
+            Label:
+                id: adm_stat_orders
+                text: '0 Pesanan'
+                font_size: '12sp'
+                bold: True
+                color: 1, 1, 1, 1
+                canvas.before:
+                    Color:
+                        rgba: 1, 1, 1, 0.14
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(10)]
+            Label:
+                id: adm_stat_promos
+                text: '0 Promo Aktif'
+                font_size: '12sp'
+                bold: True
+                color: 1, 1, 1, 1
+                canvas.before:
+                    Color:
+                        rgba: 1, 1, 1, 0.14
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(10)]
+            Label:
+                id: adm_stat_unread
+                text: '0 Pesan Baru'
+                font_size: '12sp'
+                bold: True
+                color: 1, 1, 1, 1
+                canvas.before:
+                    Color:
+                        rgba: 1, 1, 1, 0.14
+                    RoundedRectangle:
+                        pos: self.pos
+                        size: self.size
+                        radius: [dp(10)]
+
+    Widget:
+        size_hint_y: 1
+
+    Button:
+        text: 'KELUAR PANEL ADMIN'
+        bold: True
+        font_size: '13sp'
+        size_hint_y: None
+        height: dp(50)
+        color: 1, 1, 1, 1
+        background_normal: ''
+        background_color: 0, 0, 0, 0
+        on_release: root.logout()
+        canvas.before:
+            Color:
+                rgba: (0.7, 0.1, 0.2, 1) if self.state == 'down' else (0.9, 0.2, 0.3, 1)
+            RoundedRectangle:
+                pos: self.pos
+                size: self.size
+                radius: [dp(12)]
+
+
+<AdminChatDetailScreen>:
+    BoxLayout:
+        id: chat_widget_holder
+        orientation: 'vertical'
+
+
+# ==========================================
+# 10. HALAMAN TERMS OF SERVICE
+# ==========================================
+<ToSScreen>:
+    BoxLayout:
+        orientation: 'vertical'
+        canvas.before:
+            Color:
+                rgba: 0.92, 0.94, 0.97, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(62)
+            padding: dp(14)
+            canvas.before:
+                Color:
+                    rgba: 0.15, 0.55, 0.85, 1
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+            Button:
+                text: '‹ Kembali'
+                size_hint_x: None
+                width: dp(88)
+                color: 1, 1, 1, 1
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                on_release:
+                    root.manager.transition.direction = 'right'
+                    root.manager.current = 'dashboard'
+            Label:
+                text: 'Terms & Feedback'
+                bold: True
+                font_size: '17sp'
+                color: 1, 1, 1, 1
+                text_size: self.size
+                halign: 'center'
+                valign: 'middle'
+            Widget:
+                size_hint_x: None
+                width: dp(88)
+
+        BoxLayout:
+            orientation: 'vertical'
+            padding: dp(18)
+            spacing: dp(16)
+
+            Card:
+                size_hint_y: 0.42
+                Label:
+                    text: 'Syarat & Ketentuan'
+                    color: 0.2, 0.6, 0.9, 1
+                    bold: True
+                    font_size: '15sp'
+                    size_hint_y: None
+                    height: dp(28)
+                ScrollView:
+                    Label:
+                        text: '1. Layanan ini masih dalam tahap Beta.\n2. Data dan privasi pengguna dilindungi.\n3. Harap gunakan bahasa yang sopan.\n4. Admin berhak mengubah syarat dan ketentuan kapan saja.\n\n[b]Apakah Anda memiliki saran atau menemukan kendala?[/b]\nKirimkan pesan Anda ke Google Admin kami!'
+                        markup: True
+                        color: 0.3, 0.3, 0.3, 1
+                        font_size: '12sp'
+                        size_hint_y: None
+                        height: self.texture_size[1]
+                        text_size: self.width, None
+                        valign: 'top'
+
+            Card:
+                size_hint_y: 0.58
+                spacing: dp(10)
+                Label:
+                    text: 'Kesan, Pesan & Saran'
+                    color: 0.1, 0.7, 0.4, 1
+                    bold: True
+                    font_size: '15sp'
+                    size_hint_y: None
+                    height: dp(24)
+
+                ModernInput:
+                    id: input_email_pengguna
+                    hint_text: 'Ketik Email Anda (Cth: nama@gmail.com)...'
+
+                ModernInput:
+                    id: input_feedback
+                    hint_text: 'Ketik masukan Anda untuk Admin...'
+
+                Button:
+                    text: 'KIRIM KE GOOGLE ADMIN'
+                    bold: True
+                    font_size: '13sp'
+                    size_hint_y: None
+                    height: dp(45)
+                    background_normal: ''
+                    background_color: 0, 0, 0, 0
+                    on_release: root.kirim_feedback()
+                    canvas.before:
+                        Color:
+                            rgba: (0.05, 0.5, 0.3, 1) if self.state == 'down' else (0.1, 0.7, 0.4, 1)
+                        RoundedRectangle:
+                            pos: self.pos
+                            size: self.size
+                            radius: [dp(12)]
+
+                Label:
+                    id: status_feedback
+                    text: 'Pesan akan dikirim langsung via Email.'
+                    color: 0.45, 0.48, 0.54, 1
+                    font_size: '11sp'
+                    size_hint_y: None
+                    height: dp(24)
+                    halign: 'center'
