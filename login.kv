@@ -1541,6 +1541,16 @@
                 on_release: root.ganti_tab('promo')
 
             Button:
+                id: admin_nav_users
+                text: 'Akun'
+                font_size: '11sp'
+                bold: True
+                background_normal: ''
+                background_color: 0, 0, 0, 0
+                color: (0.24, 0.84, 0.56, 1) if root.tab_aktif == 'users' else (0.72, 0.78, 0.86, 1)
+                on_release: root.ganti_tab('users')
+
+            Button:
                 id: admin_nav_profile
                 text: 'Profil'
                 font_size: '11sp'
